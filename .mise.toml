@@ -3,7 +3,7 @@
 # Docker-image-pinned tools (mermaid-cli, plantuml) stay in Makefile, as does
 # KUBECTL_VERSION which doubles as a Dockerfile --build-arg for images/Dockerfile.
 [tools]
-"aqua:koalaman/shellcheck"  = "0.11.0"
+"aqua:koalaman/shellcheck"  = "0.12.0"
 "aqua:rhysd/actionlint"     = "1.7.12"
 "aqua:gitleaks/gitleaks"    = "8.30.1"
 "aqua:aquasecurity/trivy"   = "0.77.0"
