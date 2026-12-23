@@ -30,7 +30,7 @@ HELM=(helm --kube-context="kind-${KIND_CLUSTER_NAME}")
 TIMEOUT="${1:-5m}"
 
 # renovate: datasource=helm depName=ingress registryUrl=https://charts.konghq.com
-KONG_VERSION=0.24.0
+KONG_VERSION=0.25.0
 KONG_CHARTS="https://charts.konghq.com"
 
 # Shared Gateway API CRDs first (idempotent). KIC consumes whatever Gateway API
