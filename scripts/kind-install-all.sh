@@ -26,7 +26,8 @@ esac
 echo "Selected LoadBalancer: $LB"
 
 
-./scripts/kind-create.sh
+# Nothing below can work without a cluster.
+./scripts/kind-create.sh || exit 1
 
 ./scripts/kind-export-cert.sh
 

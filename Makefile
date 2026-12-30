@@ -263,7 +263,7 @@ diagrams-drawio: deps-docker
 		. -o drawio/
 	@echo "Wrote $(DIAGRAM_DIR)/drawio/*.drawio"
 
-#test: @ Run bats tests (scripts/lib.sh helpers + the toolchain-alignment gate)
+#test: @ Run bats tests (scripts/lib.sh helpers, toolchain-alignment gate, kind-create failure path)
 test: deps-tools
 	@bats tests/
 
