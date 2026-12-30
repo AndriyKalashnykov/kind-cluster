@@ -247,74 +247,76 @@ Remove any layer and the chain breaks in a specific way: **no CNI** → packets 
 
 ### CNI landscape (feature matrix)
 
-Active general-purpose CNIs, fact-checked against vendor docs + the CNCF project pages (June 2026; the kindnet column and the CNCF row re-checked December 2026). `✅` = supported, `⚠️` = partial/conditional (see notes), `❌` = no. This is a comparison axis, **not** a recommendation — kindnet (the KinD default) is intentionally minimal and right for this lab.
+Active general-purpose CNIs, fact-checked against vendor docs + the CNCF project pages (every cell re-checked 30 December 2026). `✅` = supported, `⚠️` = partial/conditional (see notes), `❌` = no, or not mentioned in the project's docs. This is a comparison axis, **not** a recommendation — kindnet (the KinD default) is intentionally minimal and right for this lab.
 
 | Feature | Cilium | Calico¹ | Antrea | Kube-OVN | Kube-router | Flannel | kindnet |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Pod networking / IPAM | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| NetworkPolicy (L3/L4) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅⁷ |
-| L7 / HTTP-aware policy | ✅ | ⚠️ ent | ⚠️ ² | ❌ | ❌ | ❌ | ❌ |
+| NetworkPolicy (L3/L4) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ opt-in⁷ | ✅⁷ |
+| L7 / HTTP-aware policy | ✅ | ⚠️ Istio/ent¹ | ⚠️ ² | ❌ | ❌ | ❌ | ❌ |
 | DNS interactions (FQDN policy / proxy / cache)⁶ | ✅ | ⚠️ ent | ⚠️ | ⚠️ | ❌ | ❌ | ❌ |
 | eBPF dataplane | ✅ | ✅ opt | ❌ OVS | ❌ OVS/OVN | ❌ | ❌ | ❌ |
-| kube-proxy replacement | ✅ | ✅ eBPF | ✅ | ✅ | ✅ IPVS | ❌ | ❌ |
-| Encryption (WireGuard / IPsec) | ✅ both | ⚠️ WG | ✅ both | ⚠️ IPsec | ❌ | ⚠️ WG³ | ❌ |
-| BGP / native routing | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ host-gw | ❌ |
+| kube-proxy replacement | ✅ | ✅ eBPF | ✅ `proxyAll` | ❌ ClusterIP only | ✅ IPVS | ❌ | ❌ |
+| Encryption (WireGuard / IPsec) | ✅ both | ⚠️ WG³ | ✅ both | ⚠️ IPsec | ❌ | ⚠️ WG³ | ❌ |
+| BGP / native routing | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ host-gw | ⚠️ static routes |
 | Overlay (VXLAN / Geneve) | ✅ | ✅ | ✅ | ✅ Geneve | ⚠️ IP-in-IP | ✅ VXLAN | ❌ |
 | **Gateway API** (implements it) | ✅ | ✅⁴ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Built-in LoadBalancer / LB-IPAM | ✅ | ⚠️ BGP | ✅ | ✅ | ⚠️ BGP | ❌ | ❌ |
-| Observability (flow logs) | ✅ Hubble | ✅⁵ | ✅ Theia | ✅ | ⚠️ metrics | ❌ | ❌ |
+| Built-in LoadBalancer / LB-IPAM | ✅ | ✅ | ✅ | ✅ | ⚠️ BGP | ❌ | ❌ |
+| Observability (flow logs) | ✅ Hubble | ✅⁵ | ⚠️ Alpha⁵ | ⚠️ opt-in⁵ | ⚠️ metrics | ❌ | ❌ |
 | Multi-cluster | ✅ | ❌ ent | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Windows nodes | ❌ | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
+| Windows nodes | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ |
 | CNCF status | **Graduated** | not CNCF¹ | Sandbox | Sandbox | not CNCF | not CNCF | KinD default |
 
-¹ **Calico** here = Calico **Open Source** (v3.32). It's a Tigera-governed project (a CNCF *member*, **not** a CNCF-hosted/graduated project). Several axes (L7/FQDN policy, multi-cluster federation) are **Calico Enterprise/Cloud** only — marked `ent`.
+¹ **Calico** here = Calico **Open Source** (v3.33). It's a Tigera-governed project (a CNCF *member*, **not** a CNCF-hosted/graduated project). FQDN policy and cluster mesh are **Calico Enterprise/Cloud** only (marked `ent`); HTTP policy in open source needs Istio.
 
 ² Antrea L7 NetworkPolicy is Suricata-based (OSS, Alpha).
 
-³ Flannel encryption is an optional WireGuard backend.
+³ Flannel encryption is an optional WireGuard backend; its IPsec backend is marked experimental. Calico adds IPsec only with the VPP data plane.
 
-⁴ Calico via the **Calico Ingress Gateway** (a hardened Envoy Gateway distribution, OSS since v3.30).
+⁴ Calico via the **Calico Ingress Gateway** (a hardened Envoy Gateway distribution, OSS since v3.30); the registry lists it as partially conformant.
 
-⁵ Calico flow logs are OSS since v3.30 (Goldmane/Whisker).
+⁵ Calico flow logs are OSS since v3.30 (Goldmane/Whisker, tech preview). Antrea's FlowExporter + Flow Aggregator are Alpha and off by default. Kube-OVN's ACL sampling and egress-gateway flow logs are off by default.
 
-⁶ **DNS interactions — extent per CNI:** **Cilium** = built-in DNS proxy enforcing `toFQDNs` domain-based egress policy; **Antrea** = FQDN egress in Antrea-native policy (Alpha, Linux); **Kube-OVN** = domain-based egress via the DNSNameResolver/CoreDNS plugin + EgressFirewall; **Calico** = FQDN/domain policy is **Enterprise-only**; **kindnet (as shipped in KinD) / Flannel / Kube-router** = none. Note: *all* CNIs rely on **CoreDNS** for ordinary Service-name resolution — that's the cluster DNS addon, not a CNI feature, so it isn't a differentiator here.
+⁶ **DNS interactions — extent per CNI:** **Cilium** = built-in DNS proxy enforcing `toFQDNs` domain-based egress policy; **Antrea** = FQDN egress in Antrea-native policy (Beta); **Kube-OVN** = domain names in AdminNetworkPolicy/ClusterNetworkPolicy egress rules, via the opt-in DNSNameResolver CoreDNS plugin; **Calico** = FQDN/domain policy is **Enterprise-only**; **kindnet (as shipped in KinD) / Flannel / Kube-router** = none. Note: *all* CNIs rely on **CoreDNS** for ordinary Service-name resolution — that's the cluster DNS addon, not a CNI feature, so it isn't a differentiator here.
 
-⁷ KinD's built-in kindnetd enforces NetworkPolicy since [kind v0.24.0](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0), via `kube-network-policies`.
+⁷ KinD's built-in kindnetd enforces NetworkPolicy since [kind v0.24.0](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0), via `kube-network-policies`. Flannel's Helm chart can deploy the same project (`netpol.enabled`, off by default).
 
 **Also:** **Weave Net** is archived/EOL (Weaveworks shut down, 2024) — avoid for new clusters. **Canal** = Flannel networking + Calico policy (no standalone project). **Multus** is a *meta*-CNI for attaching multiple networks, not a primary dataplane. Only **Cilium** and **Calico** appear on the [Gateway API implementations registry](https://gateway-api.sigs.k8s.io/implementations/) among CNIs; **Antrea is a CNI, not a Gateway API controller** (its `antrea-gw0` is an OVS dataplane interface, unrelated to `gateway.networking.k8s.io`).
 
 ### Classic Ingress controllers (feature matrix)
 
-The four classic Ingress controllers in this lab's orbit (Traefik = default; HAProxy, NGINX Inc., Kong = opt-in). Fact-checked against vendor docs (June 2026; versions and engines re-checked December 2026). All four support TLS termination, HTTP/2, WebSocket, and host+path routing — the rows below are the differentiators. `✅`/`⚠️`/`❌` as above; `Ent`/`Plus`/`Hub` = paid-tier-gated.
+The four classic Ingress controllers in this lab's orbit (Traefik = default; HAProxy, NGINX Inc., Kong = opt-in). Every cell re-checked against vendor docs and source on 30 December 2026; `?` marks the four that could not be confirmed. All four support TLS termination, HTTP/2, WebSocket, and host+path routing — the rows below are the differentiators. `✅`/`⚠️`/`❌` as above; `Ent`/`Plus`/`Hub` = paid-tier-gated.
 
 | Feature | Traefik | HAProxy¹ | NGINX Inc.² | Kong (KIC) |
 |---|:---:|:---:|:---:|:---:|
 | Backing engine | Traefik | HAProxy 3.4 | NGINX (OSS) | Kong/OpenResty |
-| ACME / auto-certs built-in | ✅ native | ⚠️ cert-mgr³ | ⚠️ cert-mgr³ | ✅ plugin |
-| gRPC | ✅ | ✅ | ✅ | ✅ |
-| TCP/UDP (L4) | ⚠️ CRD⁴ | ⚠️ ConfigMap⁴ | ⚠️ CRD⁴ | ✅ |
+| ACME / auto-certs built-in | ✅ native | ⚠️ cert-mgr³ ? | ⚠️ cert-mgr³ | ✅ plugin ? |
+| gRPC | ✅ | ✅ ? | ✅ | ✅ |
+| TCP/UDP (L4) | ⚠️ CRD⁴ | ⚠️ TCP only⁴ | ⚠️ CRD⁴ | ⚠️ CRD, deprecated⁴ |
 | Rate limiting | ✅ | ✅ | ✅ | ✅ |
 | Auth: OIDC / JWT | ⚠️ Hub | ❌ basic-only | ⚠️ Plus | ⚠️ OIDC=Ent⁵ |
-| Canary / traffic split | ⚠️ CRD | ⚠️ ACL | ✅ CRD | ✅ |
-| mTLS to backends | ✅ | ✅ | ✅ | ⚠️ Ent |
-| WAF | ⚠️ Coraza⁶ | ❌ (Ent) | ⚠️ Plus | ⚠️ plugin |
-| Also implements Gateway API | ✅ | ⚠️ TCPRoute¹ | ❌ (→ NGF²) | ✅ |
-| Dashboard / UI | ✅ | ⚠️ stats only | ❌ | ❌ (Ent) |
+| Canary / traffic split | ⚠️ CRD | ⚠️ ACL | ⚠️ CRD | ⚠️ HTTPRoute weights |
+| mTLS to backends | ✅ | ✅ | ✅ | ✅ |
+| WAF | ⚠️ Coraza⁶ | ❌ (Ent) ? | ⚠️ Plus | ❌ (Ent) |
+| Also implements Gateway API | ✅ | ❌¹ | ❌ (→ NGF²) | ✅ |
+| Dashboard / UI | ✅ | ⚠️ stats only | ❌ | ⚠️ view-only⁷ |
 | Prometheus metrics | ✅ | ✅ | ✅ | ✅ |
 | Version pinned here | v3.8.3 / chart 43.x | ctrl v3.4.x / chart 1.58.3 | v5.8.2 / chart 2.9.2 | KIC v3.5.x / chart 0.25.0 |
 | CNCF | ❌ Traefik Labs | ❌ HAProxy Tech | ❌ F5/NGINX | ❌ Kong Inc. |
 
-¹ "HAProxy" = the official **haproxytech/kubernetes-ingress**. ⚠️ Its Gateway API support is **`TCPRoute`-only** — and the conformance registry's "HAProxy Ingress" entry is the *separate community* `jcmoraisjr` project, **not** haproxytech.
+¹ "HAProxy" = the official **haproxytech/kubernetes-ingress**. Its `TCPRoute`-only Gateway API support ended with 3.2; 3.4 has none. The "HAProxy Ingress" conformance reports belong to a *separate community* project, since renamed **N42 Gateway**.
 
-² **NGINX Inc.** = `nginxinc/kubernetes-ingress` (F5 OSS) — its Gateway API lives in a **separate product, NGF** (`make gateway-nginx`), not this controller. Distinct from the **retired** community `kubernetes/ingress-nginx` (archived March 2026).
+² **NGINX Inc.** = `nginx/kubernetes-ingress` (F5 OSS) — its Gateway API lives in a **separate product, NGF** (`make gateway-nginx`), not this controller. Distinct from the **retired** community `kubernetes/ingress-nginx` (archived March 2026).
 
 ³ HAProxy/NGINX-Inc get ACME via **cert-manager**, not a built-in client.
 
-⁴ TCP/UDP via controller-specific CRDs/ConfigMaps, not the plain `Ingress` object (Kong handles L4 natively).
+⁴ TCP/UDP via controller-specific CRDs/ConfigMaps, not the plain `Ingress` object. HAProxy handles TCP only. Kong's `TCPIngress`/`UDPIngress` are deprecated since KIC 3.5.
 
 ⁵ Kong OSS has basic/key/jwt/oauth2/acl/ldap auth free; **OIDC + mtls-auth are Enterprise**.
 
 ⁶ Traefik WAF = OWASP **Coraza** WASM plugin (OSS); native WAF is Hub-only.
+
+⁷ Kong Manager OSS is free, but view-only in the DB-less mode used here.
 
 ### Gateway API controllers (feature matrix)
 
@@ -325,12 +327,12 @@ The seven Gateway API controllers wired in this repo. The conformance row is the
 | Engine | Traefik | Envoy | NGINX | Envoy | Envoy | Envoy | Kong |
 | Conformance report | ✅ v1.7.0 | ✅ v1.7.0 | ✅ v1.7.0 | ⚠️ v1.3.0 | ✅ v1.6.1 | ✅ v1.7.0 | ⚠️ v1.2.1¹ |
 | GRPCRoute | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| TCP / TLSRoute | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| UDPRoute | ❌ | ❌² | ✅ | ❌ | ✅ | ❌² | ✅ |
+| TCP / TLSRoute | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ alpha gate⁶ |
+| UDPRoute | ❌ | ❌² | ✅ | ❌ | ✅ | ❌² | ⚠️ alpha gate⁶ |
 | Data-plane model | in-process | per-Gateway | per-Gateway | per-Gateway | per-Gateway | per-Gateway | shared³ |
 | Mesh / GAMMA (east-west) | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Also serves classic Ingress | ✅ | ❌ | ❌ | ⚠️⁴ | ❌ | ❌ | ✅ |
-| Rate-limit / auth CRDs | ✅ | ✅ | ⚠️ ext | ⚠️ | ✅ | ✅ | ⚠️ OSS/Ent |
+| Also serves classic Ingress | ✅ | ⚠️ not wired here | ❌ | ⚠️⁴ | ❌ | ❌ | ✅ |
+| Rate-limit / auth CRDs | ✅ | ⚠️ auth only⁷ | ✅ (OIDC/JWT = Plus) | ⚠️ | ✅ | ✅ | ⚠️ OSS/Ent |
 | Vendored gateway-api (≥ v1.2 floor) | v1.7.0 | v1.7.0 | v1.7.0 | v1.3.0 | v1.6.1 | v1.7.0 | v1.3.0 |
 | CNCF | ❌ | **Graduated** | ❌ | **Incubating** | Envoy subproj⁵ | **Sandbox** | ❌ |
 
@@ -343,6 +345,10 @@ The seven Gateway API controllers wired in this repo. The conformance row is the
 ⁴ Contour serves classic Ingress in its *primary* mode; the Gateway-provisioner mode used here is Gateway-API-focused.
 
 ⁵ Envoy Gateway is a subproject of **Envoy** (CNCF **Graduated**).
+
+⁶ KIC reconciles these only with its `GatewayAlpha` feature gate, which is off by default and not set here.
+
+⁷ Istio has authentication and authorization CRDs; rate limiting goes through the low-level `EnvoyFilter` API.
 
 Versions: Istio 1.32.2 · NGF 2.9.2 · Contour v1.34.0 · Envoy GW v1.10.1 · kgateway v2.5.3 · Kong `kong/ingress` 0.25.0.
 

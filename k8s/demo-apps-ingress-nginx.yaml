@@ -1,5 +1,5 @@
 # Opt-in: the SAME demo apps fronted by the NGINX Inc. Ingress controller
-# (nginxinc/kubernetes-ingress — the F5/NGINX OSS edition, distinct from the
+# (nginx/kubernetes-ingress — the F5/NGINX OSS edition, distinct from the
 # retired community ingress-nginx) via ingressClassName: nginx. It coexists with
 # the default Traefik Ingress (each controller reconciles only its own class)
 # and answers on its OWN cloud-provider-kind LoadBalancer IP, on the same

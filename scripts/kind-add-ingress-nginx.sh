@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the NGINX Inc. (nginxinc/kubernetes-ingress) classic Ingress controller
+# Install the NGINX Inc. (nginx/kubernetes-ingress) classic Ingress controller
 # as an OPT-IN alternative to the default Traefik Ingress. This is the F5/NGINX
 # commercially-maintained OSS edition — distinct from the community
 # `kubernetes/ingress-nginx` that retired in March 2026. It registers
