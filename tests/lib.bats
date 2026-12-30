@@ -163,6 +163,51 @@ PY
     [ "$status" -eq 0 ]
 }
 
+# A listener on an address other than 127.0.0.1 (GitHub runners hold
+# 127.0.0.2:443 at times) used to pass the preflight, then fail kind's bind.
+listen_on() { # <address> <port> <ready-file>
+    python3 - "$@" <<'PY' &
+import socket, sys, time
+s = socket.socket(socket.AF_INET6 if ":" in sys.argv[1] else socket.AF_INET)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind((sys.argv[1], int(sys.argv[2]))); s.listen(1)
+open(sys.argv[3], "w").close()
+time.sleep(5)
+PY
+    LISTENER=$!
+    for _ in $(seq 1 30); do [ -f "$3" ] && return 0; sleep 0.1; done
+    echo "HARNESS: listener on $1:$2 never came up"; return 1
+}
+
+@test "check_host_port: a 127.0.0.2 listener blocks a 0.0.0.0 bind, not a 127.0.0.1 bind" {
+    command -v ss >/dev/null || skip "needs ss"
+    listen_on 127.0.0.2 59655 "$BATS_TEST_TMPDIR/r"
+    run check_host_port 59655
+    local wildcard=$status
+    run check_host_port 59655 127.0.0.1
+    kill "$LISTENER" 2>/dev/null || true
+    [ "$wildcard" -ne 0 ]
+    [ "$status" -eq 0 ]
+}
+
+@test "check_host_port: an IPv6 loopback listener does not block an IPv4 bind" {
+    command -v ss >/dev/null || skip "needs ss"
+    [ -e /proc/net/if_inet6 ] && grep -q ' lo$' /proc/net/if_inet6 || skip "no IPv6 loopback"
+    listen_on ::1 59656 "$BATS_TEST_TMPDIR/r"
+    run check_host_port 59656
+    kill "$LISTENER" 2>/dev/null || true
+    [ "$status" -eq 0 ]
+}
+
+@test "check_ports: fails and shows the listener bound to 127.0.0.2" {
+    command -v ss >/dev/null || skip "needs ss"
+    listen_on 127.0.0.2 59657 "$BATS_TEST_TMPDIR/r"
+    run check_ports 59657
+    kill "$LISTENER" 2>/dev/null || true
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"127.0.0.2:59657"* ]]
+}
+
 # --- metallb_manifest_url ----------------------------------------------------
 # MetalLB's git tags are v-prefixed; METALLB_VERSION is a bare semver because
 # Renovate's extractVersion strips the v. PR #407 interpolated the bare value

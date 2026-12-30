@@ -52,13 +52,13 @@ else
         KIND_ARGS+=(--image="$KIND_NODE_IMAGE")
     fi
     # Exit explicitly: this script has no `set -e`, so the `docker container ls`
-    # below would otherwise turn a failed create into exit 0. check_ports only
-    # probes 127.0.0.1, so also print every socket on the ingress ports — a
-    # holder bound to another address passes the preflight and fails here.
+    # below would otherwise turn a failed create into exit 0. Print the ingress
+    # port listeners too: one can appear between the preflight and the bind.
     if ! kind create cluster "${KIND_ARGS[@]}"; then
         echo "ERROR: failed to create kind cluster '${KIND_CLUSTER_NAME}' (see above)."
-        echo "Sockets on the ingress host ports (${INGRESS_HTTP_PORT:-80}, ${INGRESS_HTTPS_PORT:-443}):"
-        ss -tanp "( sport = :${INGRESS_HTTP_PORT:-80} or sport = :${INGRESS_HTTPS_PORT:-443} )" || true
+        echo "Listeners on the ingress host ports (${INGRESS_HTTP_PORT:-80}, ${INGRESS_HTTPS_PORT:-443}):"
+        port_listeners "${INGRESS_HTTP_PORT:-80}"
+        port_listeners "${INGRESS_HTTPS_PORT:-443}"
         exit 1
     fi
     docker container ls --format "table {{.Image}}\t{{.State}}\t{{.Names}}"
