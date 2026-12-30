@@ -162,12 +162,12 @@ trivy-config: deps-tools
 	@trivy config --severity CRITICAL,HIGH --exit-code 1 --ignorefile .trivyignore.yaml k8s/
 
 # mmdc exits 0 on a block it does not recognise (~~~ fence, attributes after
-# the language, never closed), so its own count must match the opening fences.
+# the language, inside a quote, never closed), so its own count must match the opening fences.
 # The mmdc and puppeteer paths copy the image's ENTRYPOINT: re-check on a bump.
 #mermaid-lint: @ Validate Mermaid diagrams in all *.md files
 mermaid-lint: deps-tools deps-docker
 	@set -euo pipefail; \
-	FENCE='^[[:space:]]*(`{3,}|~{3,})[[:space:]]*mermaid'; \
+	FENCE='^[[:space:]]*(([>*+-]|[0-9]+[.)])[[:space:]]*)*(`{3,}|~{3,})[[:space:]]*mermaid'; \
 	MD_FILES=$$(git ls-files '*.md' 2>/dev/null | xargs -r grep -lE "$$FENCE" 2>/dev/null || true); \
 	if [ -z "$$MD_FILES" ]; then echo "No Mermaid blocks found — skipping."; exit 0; fi; \
 	echo "Pulling minlag/mermaid-cli:$(MERMAID_CLI_VERSION)..."; \
@@ -215,7 +215,7 @@ diagrams: deps-docker $(DIAGRAM_OUT)
 $(DIAGRAM_DIR)/out/%.png: $(DIAGRAM_DIR)/%.puml $(DIAGRAM_STAMP)
 	@mkdir -p $(DIAGRAM_DIR)/out
 	@[ "$$(grep -c '^@startuml' $<)" -eq 1 ] || { echo "ERROR: $< must have exactly one @startuml line"; exit 1; }
-	@TMP=$@.$$$$.tmp; \
+	@TMP=$@.tmp; \
 	docker run --rm -i -e HOME=/tmp -e _JAVA_OPTIONS=-Duser.home=/tmp \
 		plantuml/plantuml:$(PLANTUML_VERSION) -tpng -pipe < $< > "$$TMP" \
 		|| { echo "ERROR: PlantUML failed on $< (its error image: $$TMP)"; exit 1; }; \
