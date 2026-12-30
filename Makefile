@@ -161,10 +161,14 @@ trivy-fs: deps-tools
 trivy-config: deps-tools
 	@trivy config --severity CRITICAL,HIGH --exit-code 1 --ignorefile .trivyignore.yaml k8s/
 
+# mmdc exits 0 on a block it does not recognise (~~~ fence, attributes after
+# the language, never closed), so its own count must match the opening fences.
+# The mmdc and puppeteer paths copy the image's ENTRYPOINT: re-check on a bump.
 #mermaid-lint: @ Validate Mermaid diagrams in all *.md files
 mermaid-lint: deps-tools deps-docker
 	@set -euo pipefail; \
-	MD_FILES=$$(git ls-files '*.md' 2>/dev/null | xargs -r grep -lF '```mermaid' 2>/dev/null || true); \
+	FENCE='^[[:space:]]*(`{3,}|~{3,})[[:space:]]*mermaid'; \
+	MD_FILES=$$(git ls-files '*.md' 2>/dev/null | xargs -r grep -lE "$$FENCE" 2>/dev/null || true); \
 	if [ -z "$$MD_FILES" ]; then echo "No Mermaid blocks found — skipping."; exit 0; fi; \
 	echo "Pulling minlag/mermaid-cli:$(MERMAID_CLI_VERSION)..."; \
 	PULL_OK=0; \
@@ -179,10 +183,13 @@ mermaid-lint: deps-tools deps-docker
 		LOG=$$(mktemp); \
 		if docker run --rm -i --entrypoint sh minlag/mermaid-cli:$(MERMAID_CLI_VERSION) \
 			-c 'cat > /tmp/in.md && exec /home/mermaidcli/node_modules/.bin/mmdc -p /puppeteer-config.json -i /tmp/in.md -o /tmp/out.svg' \
-			< "$$md" >"$$LOG" 2>&1; then \
+			< "$$md" >"$$LOG" 2>&1 \
+			&& WANT=$$(grep -cE "$$FENCE" "$$md") \
+			&& GOT=$$(sed -n 's/^Found \([0-9]*\) mermaid charts.*/\1/p' "$$LOG") \
+			&& { [ "$${GOT:-0}" -eq "$$WANT" ] || { echo "mmdc rendered $${GOT:-0} of $$WANT mermaid blocks" >>"$$LOG"; false; }; }; then \
 			echo "  ✓ All blocks rendered cleanly."; \
 		else \
-			echo "  ✗ Parse error:"; sed 's/^/    /' "$$LOG"; FAILED=$$((FAILED + 1)); \
+			echo "  ✗ mermaid-cli failed:"; sed 's/^/    /' "$$LOG"; FAILED=$$((FAILED + 1)); \
 		fi; \
 		rm -f "$$LOG"; \
 	done; \
@@ -207,11 +214,12 @@ diagrams: deps-docker $(DIAGRAM_OUT)
 
 $(DIAGRAM_DIR)/out/%.png: $(DIAGRAM_DIR)/%.puml $(DIAGRAM_STAMP)
 	@mkdir -p $(DIAGRAM_DIR)/out
-	@grep -q '^@startuml' $< || { echo "ERROR: $< has no @startuml line"; exit 1; }
-	@docker run --rm -i -e HOME=/tmp -e _JAVA_OPTIONS=-Duser.home=/tmp \
-		plantuml/plantuml:$(PLANTUML_VERSION) -tpng -pipe < $< > $@.tmp \
-		|| { echo "ERROR: PlantUML failed on $< (its error image: $@.tmp)"; exit 1; }
-	@mv $@.tmp $@
+	@[ "$$(grep -c '^@startuml' $<)" -eq 1 ] || { echo "ERROR: $< must have exactly one @startuml line"; exit 1; }
+	@TMP=$@.$$$$.tmp; \
+	docker run --rm -i -e HOME=/tmp -e _JAVA_OPTIONS=-Duser.home=/tmp \
+		plantuml/plantuml:$(PLANTUML_VERSION) -tpng -pipe < $< > "$$TMP" \
+		|| { echo "ERROR: PlantUML failed on $< (its error image: $$TMP)"; exit 1; }; \
+	mv "$$TMP" $@
 
 # Re-render trigger — see DIAGRAM_STAMP above. Clears stale stamps so only the
 # stamp for the current PLANTUML_VERSION exists.
@@ -253,6 +261,8 @@ diagrams-warnings: deps-docker
 diagrams-check: diagrams diagrams-warnings
 	@git diff --exit-code -- $(DIAGRAM_DIR)/out >/dev/null 2>&1 || \
 		{ echo "ERROR: Diagram source changed but rendered PNG was not committed. Run 'make diagrams' and commit."; exit 1; }
+	@NEW=$$(git ls-files --others --exclude-standard -- $(DIAGRAM_DIR)/out); \
+	[ -z "$$NEW" ] || { echo "ERROR: rendered PNG not committed: $$NEW"; exit 1; }
 	@echo "Diagrams in sync."
 
 #diagrams-clean: @ Remove rendered diagram PNGs + .drawio exports
