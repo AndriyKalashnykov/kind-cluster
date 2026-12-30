@@ -229,6 +229,16 @@ CASES
     [ "$rows" -eq 12 ]   # an emptied table must not pass
 }
 
+@test "check_host_port: still probes 127.0.0.1 without timeout and ss (macOS)" {
+    listen_on 127.0.0.1 59660 "$BATS_TEST_TMPDIR/r"
+    mkdir -p "$BATS_TEST_TMPDIR/only-bash"
+    ln -s "$BASH" "$BATS_TEST_TMPDIR/only-bash/bash"
+    run env PATH="$BATS_TEST_TMPDIR/only-bash" "$BASH" -c \
+        '. "$1"; check_host_port 59660; echo "rc=$?"' _ "$BATS_TEST_DIRNAME/../scripts/lib.sh"
+    kill "$LISTENER" 2>/dev/null || true
+    [ "$output" = "rc=1" ]
+}
+
 @test "check_ports: a failing ss warns that only 127.0.0.1 was probed" {
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     printf '#!/usr/bin/env bash\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/ss"

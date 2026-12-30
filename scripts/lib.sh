@@ -101,10 +101,14 @@ sslip_host() {
 #   Without a working `ss` (macOS) only the 127.0.0.1 connect probe runs, and a
 #   warning on stderr says so.
 #   Pure probe — binds nothing, writes nothing; the fd lives only in the
-#   `timeout bash -c` child, so it is closed when that child exits.
+#   `bash -c` child (limited to 1s where `timeout` exists), so it is closed when
+#   that child exits.
 check_host_port() {
     local port="${1:-0}" bind="${2:-0.0.0.0}" addr listeners
-    if timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}" 2>/dev/null; then
+    local probe="exec 3<>/dev/tcp/127.0.0.1/${port}"
+    if command -v timeout >/dev/null 2>&1; then
+        if timeout 1 bash -c "$probe" 2>/dev/null; then return 1; fi
+    elif bash -c "$probe" 2>/dev/null; then
         return 1
     fi
     if ! listeners="$(ss -Hltn "sport = :${port}" 2>/dev/null)"; then
@@ -161,7 +165,7 @@ check_ports() {
         conflict=1
     done
     if [ "$conflict" -eq 0 ]; then
-        echo "check-ports: all requested host ports are free (${*:-none})."
+        echo "check-ports: no conflicts found on host ports (${*:-none})."
     fi
     return "$conflict"
 }
