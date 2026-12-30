@@ -94,7 +94,8 @@ sslip_host() {
 #   conflict. A 0.0.0.0 bind conflicts with a listener on ANY IPv4 address, so
 #   probing 127.0.0.1 alone is not enough: some GitHub-hosted
 #   runners have their egress proxy on 127.0.0.2:443. A specific address conflicts only with itself and wildcards.
-#   IPv6-only listeners never conflict with these IPv4 binds.
+#   IPv6-only listeners never conflict with these IPv4 binds, but a v4-mapped
+#   one ([::ffff:127.0.0.2]) does, and so does a wildcard tied to an interface.
 #   Without `ss` (macOS) only the 127.0.0.1 connect probe runs.
 #   Pure probe — binds nothing, writes nothing; the fd lives only in the
 #   `timeout bash -c` child, so it is closed when that child exits.
@@ -105,11 +106,15 @@ check_host_port() {
     fi
     while read -r _ _ _ addr _; do
         addr="${addr%:*}"
+        addr="${addr%%\%*}"                  # 0.0.0.0%eth0 -> 0.0.0.0
+        case "$addr" in
+            '[::ffff:'*) addr="${addr#'[::ffff:'}"; addr="${addr%]}" ;;
+        esac
         case "$addr" in
             ''|'['*) continue ;;
             '*'|0.0.0.0) return 1 ;;
         esac
-        if [ "$bind" = 0.0.0.0 ] || [ "${addr%%\%*}" = "$bind" ]; then
+        if [ "$bind" = 0.0.0.0 ] || [ "$addr" = "$bind" ]; then
             return 1
         fi
     done < <(ss -Hltn "sport = :${port}" 2>/dev/null)

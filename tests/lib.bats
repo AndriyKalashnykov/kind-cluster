@@ -199,6 +199,32 @@ PY
     [ "$status" -eq 0 ]
 }
 
+# Stub ss: an interface-bound socket needs privileges on some kernels, so feed
+# the real parser the lines ss prints for each listener form.
+@test "check_host_port: classifies every ss address form" {
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    printf '#!/usr/bin/env bash\necho "LISTEN 0 128 $SS_ADDR:59658 0.0.0.0:*"\n' > "$BATS_TEST_TMPDIR/bin/ss"
+    chmod +x "$BATS_TEST_TMPDIR/bin/ss"
+    export PATH="$BATS_TEST_TMPDIR/bin:$PATH" SS_ADDR
+    local bind want
+    while read -r SS_ADDR bind want; do
+        run check_host_port 59658 "$bind"
+        echo "$SS_ADDR vs bind $bind: rc=$status want=$want"
+        [ "$status" -eq "$want" ]
+    done <<'CASES'
+[::ffff:127.0.0.2] 0.0.0.0 1
+[::ffff:127.0.0.2] 127.0.0.1 0
+[::ffff:127.0.0.1] 127.0.0.1 1
+0.0.0.0%eth0 127.0.0.1 1
+*%eth0 127.0.0.1 1
+127.0.0.2%lo 0.0.0.0 1
+127.0.0.2%lo 127.0.0.1 0
+* 127.0.0.1 1
+[::] 0.0.0.0 0
+[::1] 0.0.0.0 0
+CASES
+}
+
 @test "check_ports: fails and shows the listener bound to 127.0.0.2" {
     command -v ss >/dev/null || skip "needs ss"
     listen_on 127.0.0.2 59657 "$BATS_TEST_TMPDIR/r"

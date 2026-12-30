@@ -66,7 +66,7 @@ echo "=== Exporting the CA certificate to ${CA_CERT_FILE} ==="
 "${KUBECTL[@]}" get secret lab-root-ca -n cert-manager \
   -o jsonpath='{.data.tls\.crt}' | base64 -d > "${CA_CERT_FILE}"
 echo "Wrote ${CA_CERT_FILE} ($(wc -c < "${CA_CERT_FILE}" | tr -d ' ') bytes). Trust it to drop the '-k':"
-echo "  per-request:    curl --cacert ${CA_CERT_FILE} https://helloweb.localdev.me/"
+echo "  per-request:    curl --cacert ${CA_CERT_FILE} https://helloweb.localdev.me:${INGRESS_HTTPS_PORT:-443}/"
 echo "  system (Linux): sudo cp ${CA_CERT_FILE} /usr/local/share/ca-certificates/ && sudo update-ca-certificates"
 echo ""
 echo "Next: 'make tls' (Traefik *.localdev.me HTTPS) and/or 'make tls-all' (per-gateway *.sslip.io HTTPS)."
