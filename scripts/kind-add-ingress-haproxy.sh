@@ -9,7 +9,7 @@
 # This is the OFFICIAL HAProxy Technologies controller, distinct from the
 # community `jcmoraisjr/haproxy-ingress` that this project dropped from Gateway
 # API mode. As a CLASSIC Ingress controller it never watches GatewayClass, so
-# the Gateway API v1.5.1 `supportedFeatures` crash does not apply; it gracefully
+# the Gateway API `supportedFeatures` crash does not apply; it gracefully
 # logs one warning about the unrecognised GW API CRD version and serves Ingress
 # normally. See docs/gateway-api-ingress.md.
 #

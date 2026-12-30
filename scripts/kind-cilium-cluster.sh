@@ -51,10 +51,9 @@ CILIUM_VERSION=1.20.6
 #   * too OLD  -> the Gateway sticks at PROGRAMMED=Unknown and NO
 #                 cilium-gateway-* Service is ever created (v1.4.1 serves
 #                 TLSRoute v1alpha2+v1alpha3 and no v1).
-#   * too NEW  -> re-introduces the GatewayClass.status.supportedFeatures
-#                 []string->[]object skew that dropped HAProxy.
-# It currently EQUALS the lab's shared pin in scripts/kind-add-gateway-api-crds.sh
-# — that is a COINCIDENCE, NOT a rule. Do NOT make it follow the shared pin.
+#   * too NEW  -> untested with this Cilium minor.
+# It is INDEPENDENT of the lab's shared pin in scripts/kind-add-gateway-api-crds.sh;
+# do NOT make it follow that one.
 # Re-check Cilium's Gateway API prerequisites on every CILIUM_VERSION bump and
 # move BOTH pins in the SAME commit.
 # Regression of record: PR #242 bumped only CILIUM_VERSION (1.19.6->1.20.0);

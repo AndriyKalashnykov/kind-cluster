@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the Kubernetes Gateway API CRDs (experimental channel). Idempotent and
 # version-pinned — every kind-add-gateway-*.sh installer depends on these, and the
-# CRDs are install-if-absent so running it twice is safe.
+# CRDs are re-applied server-side, so running it twice is safe.
 #
 # We install the EXPERIMENTAL channel, not standard. The experimental channel is a
 # strict SUPERSET of standard: it ships the same v1 GA resources (GatewayClass,

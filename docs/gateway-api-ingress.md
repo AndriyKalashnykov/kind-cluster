@@ -135,8 +135,8 @@ The chart can also auto-create a default `traefik` GatewayClass and a default
 `Gateway` (`gatewayClass.enabled` / `gateway.enabled`). `make gateway-traefik`
 enables the provider and applies the demo `Gateway` + `HTTPRoute`s.
 
-> **`TCPRoute` and `TLSRoute` no longer need `experimentalChannel`.** Both are `v1`
-> in the standard channel as of Gateway API v1.7, and Traefik v3.8 lists them among
+> **`TCPRoute` and `TLSRoute` no longer need `experimentalChannel`.** `TLSRoute` has
+> been `v1` in the standard channel since Gateway API v1.5 and `TCPRoute` since v1.6; Traefik v3.8 lists them among
 > its [standard-channel resources](https://doc.traefik.io/traefik/reference/install-configuration/providers/kubernetes/kubernetes-gateway/).
 
 ### Istio (Gateway API mode)
@@ -284,7 +284,7 @@ _Source: [`docs/diagrams/gateway-coexistence.puml`](diagrams/gateway-coexistence
 | `make gateway-kong` | Opt-in. Installs Kong Ingress Controller (umbrella chart `kong/ingress` `0.25.0`, DB-less, GatewayClass `kong`) + a `Gateway` (`kong`) + `HTTPRoute`s for the **same** demo apps. **Unmanaged-Gateway model**: rather than a per-Gateway data plane, the GatewayClass is bound (via `konghq.com/gatewayclass-unmanaged: "true"`) to the chart's single Kong proxy `LoadBalancer` Service — so Kong's Gateway API listeners AND its classic Ingress (`ingressClassName: kong`) share one LB IP. KIC vendors Gateway API v1.3.0 (≥ the v1.2.0 floor) | `curl -H 'Host: helloweb.localdev.me' http://<kong-proxy-LB-IP>/` |
 
 All `gateway-*` targets are idempotent on the shared Gateway API CRDs
-(install-if-absent), require **cloud-provider-kind** to be running (for LB IPs),
+(re-applied on each run), require **cloud-provider-kind** to be running (for LB IPs),
 and route to the **existing** demo Services — so you can enable either or both on
 a cluster brought up with `make install-all` and compare them side by side.
 Smoke coverage for the Gateway API paths is gated behind `TEST_GATEWAY_API=yes`
@@ -292,8 +292,9 @@ Smoke coverage for the Gateway API paths is gated behind `TEST_GATEWAY_API=yes`
 
 > **The shared CRDs are the experimental channel.** `kind-add-gateway-api-crds.sh`
 > installs the **experimental** channel (a strict superset of standard) because
-> Project Contour's controller hard-requires `TLSRoute@v1alpha2` at startup — a
-> version served only by the experimental channel (standard serves `v1`). Traefik, Istio, NGINX
+> Project Contour's controller hard-requires `TLSRoute@v1alpha2`, `TCPRoute@v1alpha2`
+> and `BackendTLSPolicy@v1alpha3` at startup — versions served only by the
+> experimental channel (standard serves `v1`). Traefik, Istio, NGINX
 > Gateway Fabric, Envoy Gateway and kgateway use only the v1 GA resources, which
 > are identical across channels, so the superset satisfies every controller. The
 > CRDs are applied with `kubectl apply --server-side` (the experimental

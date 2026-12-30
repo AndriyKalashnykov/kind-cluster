@@ -326,7 +326,7 @@ The seven Gateway API controllers wired in this repo. The conformance row is the
 | Conformance report | ✅ v1.7.0 | ✅ v1.7.0 | ✅ v1.7.0 | ⚠️ v1.3.0 | ✅ v1.6.1 | ✅ v1.7.0 | ⚠️ v1.2.1¹ |
 | GRPCRoute | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | TCP / TLSRoute | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| UDPRoute | ❌ | ✅ | ✅ | ❌ | ✅ | ⚠️² | ✅ |
+| UDPRoute | ❌ | ❌² | ✅ | ❌ | ✅ | ❌² | ✅ |
 | Data-plane model | in-process | per-Gateway | per-Gateway | per-Gateway | per-Gateway | per-Gateway | shared³ |
 | Mesh / GAMMA (east-west) | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Also serves classic Ingress | ✅ | ❌ | ❌ | ⚠️⁴ | ❌ | ❌ | ✅ |
@@ -336,7 +336,7 @@ The seven Gateway API controllers wired in this repo. The conformance row is the
 
 ¹ Kong's conformance is **split**: KIC, used here, last reported *partial* conformance for v1.2.1 (KIC 3.4), while the separate **Kong Operator** passes v1.7.0. KIC 3.5's `go.mod` vendors gateway-api v1.3.0, so it clears the floor.
 
-² kgateway UDPRoute not confirmed in docs (flagged, not assumed).
+² Istio and kgateway list UDPRoute as unsupported in their source at the versions pinned here.
 
 ³ Kong's **unmanaged** Gateway binds to one shared proxy Service (not per-Gateway).
 
@@ -426,7 +426,7 @@ make nfs-incluster
 kubectl apply -f ./k8s/nfs/pvc-incluster.yaml   # sample RWX PVC
 ```
 
-Pinned versions: `csi-driver-nfs` v4.13.4. Source: `scripts/kind-add-nfs-incluster.sh`.
+Pinned versions: `csi-driver-nfs` v4.13.6. Source: `scripts/kind-add-nfs-incluster.sh`.
 
 ### Option 2 — host-side NFS (persistent across cluster recreates)
 

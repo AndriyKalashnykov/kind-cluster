@@ -10,7 +10,7 @@
 # IngressClass `nginx` (networking.k8s.io) here is a DIFFERENT API object from
 # GatewayClass `nginx` used by NGINX Gateway Fabric (`make gateway-nginx`) — they
 # do not collide. A classic Ingress controller never watches GatewayClass, so the
-# Gateway API v1.5.1 `supportedFeatures` crash does not apply. The chart installs
+# Gateway API `supportedFeatures` crash does not apply. The chart installs
 # its own k8s.nginx.org CRDs (VirtualServer/Policy/etc.), unrelated to Gateway API.
 # See docs/gateway-api-ingress.md.
 #

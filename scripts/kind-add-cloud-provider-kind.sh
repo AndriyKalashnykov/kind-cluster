@@ -51,14 +51,12 @@ docker rm -f cloud-provider-kind 2>/dev/null || true
 # --gateway-channel disabled: this lab serves the Gateway API via dedicated
 # controllers (Traefik/Istio/NGF/Contour/Envoy/kgateway/Kong), NEVER via
 # cloud-provider-kind's own Gateway API support, and CPK assigns LoadBalancer
-# IPs to Services independently of its gateway channel. By default CPK
-# force-installs its embedded Gateway API CRDs (v1.4.0, standard channel) at
-# startup; on a cluster that already has the experimental Gateway API v1.5.1
-# CRDs and their `safe-upgrades` ValidatingAdmissionPolicy (which denies
-# installing any GW API CRD < v1.5.0), that install is DENIED and CPK aborts
-# `Failed to start cloud controller` — it then NEVER assigns LoadBalancer IPs.
-# This bit the MetalLB -> CPK migration whenever a gateway controller was
-# already installed (the migration starts CPK after those CRDs + VAP exist).
+# IPs to Services independently of its gateway channel. By default CPK creates
+# its embedded standard-channel Gateway API CRDs when they are absent and runs
+# its own Gateway controller. A CPK whose embedded CRDs are below v1.5 (v0.10.0)
+# also ABORTS (`Failed to start cloud controller`, no LoadBalancer IPs) on a
+# cluster with the experimental CRDs, whose `safe-upgrades` policy denies them.
+# That bit the MetalLB -> CPK migration, which starts CPK after those CRDs exist.
 # `disabled` skips CPK's GW API CRD reconcile entirely; the Service LoadBalancer
 # controller is a separate code path started before any channel check
 # (controller.go:238-253 @ v0.10.0), so LoadBalancer IP assignment is unaffected.
