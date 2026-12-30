@@ -177,9 +177,9 @@ mermaid-lint: deps-tools deps-docker
 	for md in $$MD_FILES; do \
 		echo "Validating Mermaid blocks in $$md..."; \
 		LOG=$$(mktemp); \
-		if docker run --rm -v "$$PWD:/data:ro" \
-			minlag/mermaid-cli:$(MERMAID_CLI_VERSION) \
-			-i "/data/$$md" -o "/tmp/$$(basename $$md .md).svg" >"$$LOG" 2>&1; then \
+		if docker run --rm -i --entrypoint sh minlag/mermaid-cli:$(MERMAID_CLI_VERSION) \
+			-c 'cat > /tmp/in.md && exec /home/mermaidcli/node_modules/.bin/mmdc -p /puppeteer-config.json -i /tmp/in.md -o /tmp/out.svg' \
+			< "$$md" >"$$LOG" 2>&1; then \
 			echo "  ✓ All blocks rendered cleanly."; \
 		else \
 			echo "  ✗ Parse error:"; sed 's/^/    /' "$$LOG"; FAILED=$$((FAILED + 1)); \
@@ -199,15 +199,19 @@ DIAGRAM_OUT := $(patsubst $(DIAGRAM_DIR)/%.puml,$(DIAGRAM_DIR)/out/%.png,$(DIAGR
 # git-diff misleadingly reports the stale PNGs as in sync. Gitignored.
 DIAGRAM_STAMP := $(DIAGRAM_DIR)/out/.plantuml-$(PLANTUML_VERSION).stamp
 
+# Sources are piped, not mounted: under `make ci-run` a -v mount resolves on the
+# HOST, so the render rewrote the real repo's PNGs while the job's git diff
+# compared its own untouched copy. A relative !include cannot work on stdin.
 #diagrams: @ Render PlantUML architecture diagrams to PNG via pinned plantuml/plantuml docker image
 diagrams: deps-docker $(DIAGRAM_OUT)
 
 $(DIAGRAM_DIR)/out/%.png: $(DIAGRAM_DIR)/%.puml $(DIAGRAM_STAMP)
 	@mkdir -p $(DIAGRAM_DIR)/out
-	@docker run --rm --user $$(id -u):$$(id -g) \
-		-e HOME=/tmp -e _JAVA_OPTIONS=-Duser.home=/tmp \
-		-v "$(CURDIR)/$(DIAGRAM_DIR):/work" -w /work \
-		plantuml/plantuml:$(PLANTUML_VERSION) -tpng -o out $(notdir $<)
+	@grep -q '^@startuml' $< || { echo "ERROR: $< has no @startuml line"; exit 1; }
+	@docker run --rm -i -e HOME=/tmp -e _JAVA_OPTIONS=-Duser.home=/tmp \
+		plantuml/plantuml:$(PLANTUML_VERSION) -tpng -pipe < $< > $@.tmp \
+		|| { echo "ERROR: PlantUML failed on $< (its error image: $@.tmp)"; exit 1; }
+	@mv $@.tmp $@
 
 # Re-render trigger — see DIAGRAM_STAMP above. Clears stale stamps so only the
 # stamp for the current PLANTUML_VERSION exists.
