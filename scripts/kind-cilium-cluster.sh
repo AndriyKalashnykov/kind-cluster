@@ -63,7 +63,7 @@ CILIUM_GATEWAY_API_VERSION=v1.6.1
 
 READY_TIMEOUT="${READY_TIMEOUT:-180s}"
 
-if kind get clusters 2>/dev/null | grep -qx "${CILIUM_CLUSTER_NAME}"; then
+if grep -qx "${CILIUM_CLUSTER_NAME}" < <(kind get clusters 2>/dev/null); then
     echo "Cilium cluster '${CILIUM_CLUSTER_NAME}' already exists — reusing it."
     kubectl config use-context "kind-${CILIUM_CLUSTER_NAME}" >/dev/null
 else
@@ -145,7 +145,7 @@ fi
 echo "==> Verifying host reachability of the Gateway LB IP (K1.5 route-readiness poll)"
 OK=""
 for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-    if curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${CILIUM_LB_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+    if grep -qF "Hello, world!" < <(curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${CILIUM_LB_IP}/" 2>/dev/null); then
         OK=yes; break
     fi
     sleep "${POLL_INTERVAL:-2}"

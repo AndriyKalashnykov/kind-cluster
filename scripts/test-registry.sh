@@ -65,6 +65,6 @@ fi
 BODY=$(curl -sf --retry 5 --retry-connrefused --retry-delay 1 "http://localhost:${LOCAL_PORT}") \
     || { echo "ERROR: curl to helloweb (localhost:${LOCAL_PORT}) failed"; exit 1; }
 echo "$BODY"
-echo "$BODY" | grep -q 'Hello, world!' \
+grep -q 'Hello, world!' <<<"$BODY" \
     || { echo "ERROR: helloweb response did not contain 'Hello, world!'"; exit 1; }
 echo "registry-test: helloweb served the expected body via localhost:${LOCAL_PORT}"

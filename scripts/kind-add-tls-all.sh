@@ -76,8 +76,8 @@ EOF
   "${KUBECTL[@]}" wait certificate/"${GW}"-sslip-tls -n default --for=condition=Ready --timeout="${TIMEOUT}" >/dev/null
 
   # HTTPS listener on the Gateway (idempotent).
-  if ! "${KUBECTL[@]}" get gateway "$GW" -n default -o jsonpath='{.spec.listeners[*].name}' \
-        | tr ' ' '\n' | grep -qx https-sslip; then
+  if ! grep -qx https-sslip < <("${KUBECTL[@]}" get gateway "$GW" -n default -o jsonpath='{.spec.listeners[*].name}' \
+        | tr ' ' '\n'); then
     "${KUBECTL[@]}" patch gateway "$GW" -n default --type=json -p \
       "[{\"op\":\"add\",\"path\":\"/spec/listeners/-\",\"value\":{\"name\":\"https-sslip\",\"hostname\":\"*.${DASHED}.sslip.io\",\"protocol\":\"HTTPS\",\"port\":443,\"allowedRoutes\":{\"namespaces\":{\"from\":\"All\"}},\"tls\":{\"mode\":\"Terminate\",\"certificateRefs\":[{\"kind\":\"Secret\",\"name\":\"${GW}-sslip-tls\"}]}}}]" >/dev/null
   fi

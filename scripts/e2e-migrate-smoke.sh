@@ -63,7 +63,7 @@ echo "--- Running migrate-from-metallb.sh ---"
 echo ""
 
 # --- Post-conditions ---
-if docker ps --filter name=cloud-provider-kind --format '{{.Names}}' | grep -qx cloud-provider-kind; then
+if grep -qx cloud-provider-kind < <(docker ps --filter name=cloud-provider-kind --format '{{.Names}}'); then
   pass "cloud-provider-kind container is Up"
 else
   fail "cloud-provider-kind container did not start"
@@ -99,7 +99,7 @@ fi
 # K1.5 — IP assigned ≠ IP routable. Poll the body until ready.
 ROUTED=0
 for i in $(seq 1 "${POLL_ATTEMPTS:-60}"); do
-  if docker exec "$KIND_NODE" curl -sf --max-time 3 -H 'Host: demo.localdev.me' "http://${NEW_IP}/" 2>/dev/null | grep -q 'It works!'; then
+  if grep -q 'It works!' < <(docker exec "$KIND_NODE" curl -sf --max-time 3 -H 'Host: demo.localdev.me' "http://${NEW_IP}/" 2>/dev/null); then
     pass "demo.localdev.me reachable through CPK after $((i * ${POLL_INTERVAL:-2}))s"
     ROUTED=1
     break
