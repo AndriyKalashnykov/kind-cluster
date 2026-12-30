@@ -50,4 +50,4 @@ echo "=== Applying demo Gateway + HTTPRoutes (*.gw.localdev.me) ==="
 "${KUBECTL[@]}" wait --for=condition=Programmed gateway/traefik-gateway -n default --timeout="${TIMEOUT}" || true
 
 echo "Traefik Gateway API enabled. Demo apps now also reachable via Gateway API, e.g.:"
-echo "  curl -H 'Host: helloweb.gw.localdev.me' http://localhost/"
+echo "  curl -H 'Host: helloweb.gw.localdev.me' http://localhost:${INGRESS_HTTP_PORT:-80}/"

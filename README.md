@@ -67,6 +67,8 @@ The cluster runs entirely on the local Docker bridge. The LoadBalancer provider 
 
 Ingress is pinned to the control-plane node (via the `ingress-ready` nodeSelector label). `kind-config.yaml` maps host ports 80/443 to that node, so `http://demo.localdev.me/` resolves through the host port — independent of which LoadBalancer provider is active.
 
+If host port 80 or 443 is taken, set `INGRESS_HTTP_PORT` / `INGRESS_HTTPS_PORT` (see `.env.example`) before creating the cluster, and add that port to every `localhost` and `*.localdev.me` URL in this README that goes through the host port, e.g. `http://demo.localdev.me:8080/`.
+
 Headlamp listens on port 80 inside the cluster — reach it via the `headlamp-forward` target (forwards to `http://localhost:8081`).
 
 ### Deployment View

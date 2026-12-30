@@ -89,20 +89,27 @@ sslip_host() {
 }
 
 # check_host_port <port> [bind-address]
-#   Return 0 when TCP <port> can be bound on [bind-address] (default 0.0.0.0,
-#   what kind publishes the ingress ports on), non-zero when a listener would
-#   conflict. A 0.0.0.0 bind conflicts with a listener on ANY IPv4 address, so
-#   probing 127.0.0.1 alone is not enough: some GitHub-hosted
-#   runners have their egress proxy on 127.0.0.2:443. A specific address conflicts only with itself and wildcards.
+#   Return 0 when no LISTENER conflicts with binding TCP <port> on
+#   [bind-address] (default 0.0.0.0, what kind publishes the ingress ports on),
+#   non-zero when one does. A socket bound but not listening is invisible here;
+#   only a real bind would find it, and 80/443 need root. A 0.0.0.0 bind
+#   conflicts with a listener on ANY IPv4 address, so probing 127.0.0.1 alone is
+#   not enough: some GitHub-hosted runners have their egress proxy on
+#   127.0.0.2:443. A specific address conflicts only with itself and wildcards.
 #   IPv6-only listeners never conflict with these IPv4 binds, but a v4-mapped
 #   one ([::ffff:127.0.0.2]) does, and so does a wildcard tied to an interface.
-#   Without `ss` (macOS) only the 127.0.0.1 connect probe runs.
+#   Without a working `ss` (macOS) only the 127.0.0.1 connect probe runs, and a
+#   warning on stderr says so.
 #   Pure probe — binds nothing, writes nothing; the fd lives only in the
 #   `timeout bash -c` child, so it is closed when that child exits.
 check_host_port() {
-    local port="${1:-0}" bind="${2:-0.0.0.0}" addr
+    local port="${1:-0}" bind="${2:-0.0.0.0}" addr listeners
     if timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}" 2>/dev/null; then
         return 1
+    fi
+    if ! listeners="$(ss -Hltn "sport = :${port}" 2>/dev/null)"; then
+        echo "WARNING: could not list listeners with 'ss'; port ${port} was only probed on 127.0.0.1." >&2
+        return 0
     fi
     while read -r _ _ _ addr _; do
         addr="${addr%:*}"
@@ -117,7 +124,7 @@ check_host_port() {
         if [ "$bind" = 0.0.0.0 ] || [ "$addr" = "$bind" ]; then
             return 1
         fi
-    done < <(ss -Hltn "sport = :${port}" 2>/dev/null)
+    done <<<"$listeners"
     return 0
 }
 
