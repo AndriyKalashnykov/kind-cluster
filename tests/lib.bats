@@ -199,6 +199,56 @@ PY
     [ "$status" -eq 0 ]
 }
 
+# Stub ss: an interface-bound socket needs privileges on some kernels, so feed
+# the real parser the lines ss prints for each listener form.
+@test "check_host_port: classifies every ss address form" {
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    printf '#!/usr/bin/env bash\necho "LISTEN 0 128 $SS_ADDR:59658 0.0.0.0:*"\n' > "$BATS_TEST_TMPDIR/bin/ss"
+    chmod +x "$BATS_TEST_TMPDIR/bin/ss"
+    export PATH="$BATS_TEST_TMPDIR/bin:$PATH" SS_ADDR
+    local bind want rows=0
+    while read -r SS_ADDR bind want; do
+        rows=$((rows + 1))
+        run check_host_port 59658 "$bind"
+        echo "$SS_ADDR vs bind $bind: rc=$status want=$want"
+        [ "$status" -eq "$want" ]
+    done <<'CASES'
+[::ffff:127.0.0.2] 0.0.0.0 1
+[::ffff:127.0.0.2] 127.0.0.1 0
+[::ffff:127.0.0.1] 127.0.0.1 1
+0.0.0.0%eth0 127.0.0.1 1
+*%eth0 127.0.0.1 1
+127.0.0.2%lo 0.0.0.0 1
+127.0.0.2%lo 127.0.0.1 0
+* 127.0.0.1 1
+[::] 0.0.0.0 0
+[::1] 0.0.0.0 0
+[::ffff:127.0.0.1]%eth0 127.0.0.1 1
+[::ffff:0.0.0.0]%eth0 127.0.0.1 1
+CASES
+    [ "$rows" -eq 12 ]   # an emptied table must not pass
+}
+
+@test "check_host_port: still probes 127.0.0.1 without timeout and ss (macOS)" {
+    listen_on 127.0.0.1 59660 "$BATS_TEST_TMPDIR/r"
+    mkdir -p "$BATS_TEST_TMPDIR/only-bash"
+    ln -s "$BASH" "$BATS_TEST_TMPDIR/only-bash/bash"
+    run env PATH="$BATS_TEST_TMPDIR/only-bash" "$BASH" -c \
+        '. "$1"; check_host_port 59660; echo "rc=$?"' _ "$BATS_TEST_DIRNAME/../scripts/lib.sh"
+    kill "$LISTENER" 2>/dev/null || true
+    [ "$output" = "rc=1" ]
+}
+
+@test "check_ports: a failing ss warns that only 127.0.0.1 was probed" {
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/ss"
+    chmod +x "$BATS_TEST_TMPDIR/bin/ss"
+    export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+    run check_ports 59659
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"WARNING: could not list listeners with 'ss'; port 59659 "* ]]
+}
+
 @test "check_ports: fails and shows the listener bound to 127.0.0.2" {
     command -v ss >/dev/null || skip "needs ss"
     listen_on 127.0.0.2 59657 "$BATS_TEST_TMPDIR/r"

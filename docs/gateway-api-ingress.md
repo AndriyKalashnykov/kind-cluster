@@ -237,7 +237,8 @@ identical pods.
   kind docker bridge (one `kindccm-…` Envoy container per Service). So Istio's
   auto-provisioned gateway Service gets a **distinct** IP.
 
-So you reach **Traefik** at `http://localhost/` (hostPort) and **Istio** at its
+So you reach **Traefik** at `http://localhost/` (hostPort; add
+`:<port>` if you set `INGRESS_HTTP_PORT`) and **Istio** at its
 own `http://<istio-LB-IP>/` — same backends, different doors. No collision.
 
 <img src="diagrams/out/gateway-coexistence.png" alt="Two Gateway API controllers (Traefik + Istio) with distinct GatewayClasses and entry addresses routing to the same backend Services" width="500">

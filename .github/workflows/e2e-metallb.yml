@@ -38,7 +38,7 @@ env:
   # (egress-outbound-proxy.service), which makes kind's 0.0.0.0:443 publish
   # fail. Publish the host-side HTTPS port elsewhere; in-cluster and LB-IP
   # HTTPS stay on 443.
-  INGRESS_HTTPS_PORT: "8443"
+  INGRESS_HTTPS_PORT: ${{ vars.INGRESS_HTTPS_PORT || '8443' }}
 
 jobs:
   e2e-metallb:

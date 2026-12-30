@@ -220,23 +220,24 @@ $(DIAGRAM_STAMP):
 # that "succeeds" can still ship a warning in every README image and the
 # git-diff below happily accepts it. 1.2026.10 started warning on variables
 # declared without '$'; the raw-URL C4-PlantUML v2.14.0 !include tripped it in
-# all three C4 diagrams. Renders each source to SVG in a temp dir and fails on
-# the warning box's style (observed at 1.2026.10: fill="#FFC" stroke:#FD8) or
-# the word "deprecated". RED-proven 2026-11-21 against that raw-URL include.
-# The temp dir lives UNDER $(CURDIR), not /tmp: under `make ci-run` (act) the
-# docker CLI talks to the HOST daemon, which resolves a -v source on the host,
-# where an in-container /tmp dir does not exist ("No file found"). $(CURDIR)
-# is the same path on both sides, as the `diagrams` render relies on too.
+# all three C4 diagrams. Renders each source to SVG and fails on the warning
+# box's style (observed at 1.2026.10: fill="#FFC" stroke:#FD8) or the word
+# "deprecated". RED-proven 2026-11-21 against that raw-URL include.
+# Sources go in on stdin, not through a -v mount: under `make ci-run` act works
+# on a COPY of the repo while the docker CLI talks to the HOST daemon, so a
+# scratch dir made in the job does not exist on the host ("No file found") and
+# docker leaves an empty root-owned one there instead.
 #diagrams-warnings: @ Fail if PlantUML draws a warning box into any diagram
 diagrams-warnings: deps-docker
-	@TMP=$$(mktemp -d "$(CURDIR)/.diagrams-warnings.XXXXXX"); trap 'rm -rf "$$TMP"' EXIT; \
-	cp $(DIAGRAM_SRC) "$$TMP"/; \
-	docker run --rm --user $$(id -u):$$(id -g) \
-		-e HOME=/tmp -e _JAVA_OPTIONS=-Duser.home=/tmp \
-		-v "$$TMP:/work" -w /work \
-		plantuml/plantuml:$(PLANTUML_VERSION) -tsvg $(notdir $(DIAGRAM_SRC)) >/dev/null || exit 1; \
-	N=$$(find "$$TMP" -maxdepth 1 -name '*.svg' | wc -l); \
-	if [ "$$N" -ne $(words $(DIAGRAM_SRC)) ]; then \
+	@TMP=$$(mktemp -d); trap 'rm -rf "$$TMP"' EXIT; N=0; \
+	for src in $(DIAGRAM_SRC); do \
+		svg="$$TMP/$$(basename "$$src" .puml).svg"; \
+		docker run --rm -i -e HOME=/tmp -e _JAVA_OPTIONS=-Duser.home=/tmp \
+			plantuml/plantuml:$(PLANTUML_VERSION) -tsvg -pipe < "$$src" > "$$svg" \
+			|| { echo "ERROR: PlantUML failed on $$src"; exit 1; }; \
+		if grep -q '<svg' "$$svg"; then N=$$((N + 1)); fi; \
+	done; \
+	if [ "$$N" -eq 0 ] || [ "$$N" -ne $(words $(DIAGRAM_SRC)) ]; then \
 		echo "ERROR: diagrams-warnings rendered $$N SVGs for $(words $(DIAGRAM_SRC)) sources"; exit 1; fi; \
 	BAD=$$(grep -liE 'stroke:#FD8|deprecated' "$$TMP"/*.svg || true); \
 	if [ -n "$$BAD" ]; then \

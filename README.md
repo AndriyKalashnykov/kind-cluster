@@ -67,6 +67,8 @@ The cluster runs entirely on the local Docker bridge. The LoadBalancer provider 
 
 Ingress is pinned to the control-plane node (via the `ingress-ready` nodeSelector label). `kind-config.yaml` maps host ports 80/443 to that node, so `http://demo.localdev.me/` resolves through the host port — independent of which LoadBalancer provider is active.
 
+If host port 80 or 443 is taken, set `INGRESS_HTTP_PORT` / `INGRESS_HTTPS_PORT` in `.env` (see `.env.example`) before creating the cluster, so later `make` targets use the same ports, and add that port to every `localhost` and `*.localdev.me` URL in this README that goes through the host port, e.g. `http://demo.localdev.me:8080/`. Change the port in `curl --resolve` and in the `ssh -L` tunnel target as well.
+
 Headlamp listens on port 80 inside the cluster — reach it via the `headlamp-forward` target (forwards to `http://localhost:8081`).
 
 ### Deployment View
@@ -818,7 +820,7 @@ This is an **alternative** to the default `make install-all` flow — the regist
 | Utilities | `make image-test` | build + runtime-verify the `kubectl-test` image (the `docker` CI job) |
 | Utilities | `make renovate-validate` | validate `renovate.json` |
 | Quality | `make lint` | shellcheck + actionlint + hadolint + scripts-exec-bit check |
-| Quality | `make test` | bats tests: `scripts/lib.sh` helpers and the toolchain-alignment gate |
+| Quality | `make test` | bats tests: `scripts/lib.sh` helpers, the toolchain-alignment gate and the `kind-create.sh` failure path |
 | Quality | `make secrets` | gitleaks (suppressions: `.gitleaks.toml`) |
 | Quality | `make trivy-fs` | Trivy fs scan (vulns, secrets, misconfigs; CRITICAL/HIGH) |
 | Quality | `make vulncheck` | Alias for `trivy-fs` (portfolio-standard target name) |
