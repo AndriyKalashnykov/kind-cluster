@@ -7,9 +7,8 @@
 # named "envoy-<gw-namespace>-<gw-name>-<hash>" (so it must be discovered by
 # label, not a fixed name — unlike ngf-nginx / envoy-contour).
 #
-# Envoy Gateway v1.8.x vendors sigs.k8s.io/gateway-api v1.5.1 — the EXACT version
-# this repo installs — so it deserializes the v1.5.1 GatewayClass.status
-# .supportedFeatures object-list natively and cannot hit the crash that dropped
+# Envoy Gateway vendors a sigs.k8s.io/gateway-api newer than v1.2.0, so it
+# deserializes the GatewayClass.status.supportedFeatures object-list natively and cannot hit the crash that dropped
 # HAProxy Ingress (which vendored a pre-v1.2.0 []string form). See
 # docs/gateway-api-ingress.md.
 #
@@ -30,8 +29,8 @@ ENVOY_GATEWAY_VERSION=1.10.1
 ENVOY_GATEWAY_CHART="oci://docker.io/envoyproxy/gateway-helm"
 ENVOY_GATEWAY_CRDS_CHART="oci://docker.io/envoyproxy/gateway-crds-helm"
 
-# Shared Gateway API CRDs first (idempotent). Envoy Gateway v1.8.1 vendors
-# Gateway API v1.5.1 exactly, so the shared experimental-channel CRDs satisfy it.
+# Shared Gateway API CRDs first (idempotent). The shared
+# experimental-channel CRDs satisfy Envoy Gateway.
 "$SCRIPT_DIR/kind-add-gateway-api-crds.sh"
 
 echo "=== Installing Envoy Gateway ${ENVOY_GATEWAY_VERSION} (control plane) ==="

@@ -28,9 +28,8 @@ TIMEOUT="${1:-5m}"
 ISTIO_VERSION=1.32.2
 ISTIO_CHARTS="https://blob.istio.io/istio-release/charts"
 
-# Gateway API CRDs first — a too-old Istio against newer CRDs crash-loops istiod
-# (Istio ≤1.29 + v1.5 CRDs). Istio 1.31.0 vendors sigs.k8s.io/gateway-api v1.6.0
-# against this repo's v1.6.2 CRDs; keep this pin moving with the CRD channel.
+# Gateway API CRDs first: Istio ignores kinds whose CRD is missing or older than
+# its minimum (IST0176). Keep this pin moving with the CRD version.
 "$SCRIPT_DIR/kind-add-gateway-api-crds.sh"
 
 echo "=== Installing Istio ${ISTIO_VERSION} (base + istiod, minimal) ==="

@@ -5,8 +5,8 @@
 #
 # We install the EXPERIMENTAL channel, not standard. The experimental channel is a
 # strict SUPERSET of standard: it ships the same v1 GA resources (GatewayClass,
-# Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLSPolicy) PLUS the alpha
-# ones (TCPRoute, TLSRoute@v1alpha2, UDPRoute). Project Contour's controller
+# Gateway, HTTPRoute, GRPCRoute, TLSRoute, ReferenceGrant, ...) PLUS alpha kinds
+# and fields, and it keeps older versions such as TLSRoute@v1alpha2 served. Project Contour's controller
 # FATALLY requires `TLSRoute` at `gateway.networking.k8s.io/v1alpha2` to start
 # (it creates a TLSRoute informer unconditionally) — that version is served only
 # by the experimental channel. Traefik, Istio and NGINX Gateway Fabric all use

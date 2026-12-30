@@ -9,10 +9,11 @@
 > than one of them in the same cluster.
 >
 > Every version, conformance status, and behaviour below is cited to a primary
-> source (see [References](#references)). Verified 2026-07-08 against Gateway API
-> **v1.6.0**, Traefik chart **41.0.2** (appVersion **v3.7.6**), Istio **1.30.2**,
-> NGINX Gateway Fabric **2.6.6**, Contour **v1.33.5**, Envoy Gateway **v1.8.2**,
-> kgateway **v2.3.5**, Kong/KIC chart **0.24.0**, Cilium **v1.19.5**, Calico **v3.32.1**.
+> source (see [References](#references)). Versions, conformance reports and
+> vendored APIs re-checked 2026-12-30 against Gateway API **v1.7.1**, Traefik chart
+> **43.4.0** (appVersion **v3.8.3**), Istio **1.32.2**, NGINX Gateway Fabric **2.9.2**,
+> Contour **v1.34.0**, Envoy Gateway **v1.10.1**, kgateway **v2.5.3**, Kong/KIC chart
+> **0.25.0** and Cilium **v1.20.6**. Passages with their own date describe that date.
 
 ## TL;DR
 
@@ -20,9 +21,8 @@
   `ingressClassName: traefik`) — see [`k8s/demo-apps-ingress.yaml`](../k8s/demo-apps-ingress.yaml).
   It is the simplest thing that works and stays the zero-config default.
 - The **Gateway API** is the future: the Ingress API is feature-frozen, and the
-  reference `ingress-nginx` controller is **retiring** (best-effort maintenance
-  ends March 2026) — which is why this project already moved to **Traefik**.
-  Gateway API is **GA** (v1.0 in Oct 2023; current **v1.6.0**).
+  reference `ingress-nginx` controller was **archived** in March 2026 — which is why this project already moved to **Traefik**.
+  Gateway API is **GA** (v1.0 in Oct 2023; current **v1.7.1**).
 - Traefik v3 and Istio are both **conformant Gateway API controllers**. You can
   enable them here opt-in:
   - `make gateway-traefik` — turns on Traefik's Gateway API provider and routes
@@ -82,15 +82,16 @@ Two properties matter for everything below:
    the *same* app.
 
 **Channels.** Gateway API ships a **standard** channel (GA: GatewayClass,
-Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLSPolicy) and an
-**experimental** channel (TCPRoute, TLSRoute, UDPRoute, …). Install one or the
-other CRD set:
+Gateway, ListenerSet, HTTPRoute, GRPCRoute, TLSRoute, TCPRoute, UDPRoute,
+ReferenceGrant, BackendTLSPolicy) and an **experimental** channel, a superset that
+adds fields and kinds still in alpha and keeps the older `v1alpha2` route versions
+served. Install one or the other CRD set:
 
 ```bash
 # standard (GA) channel
-kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.0/standard-install.yaml
-# experimental channel (adds TCPRoute/TLSRoute/UDPRoute)
-kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.0/experimental-install.yaml
+kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.1/standard-install.yaml
+# experimental channel (what this project installs)
+kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.1/experimental-install.yaml
 ```
 
 > The CRDs are **not** bundled by Traefik's or Istio's charts — they must be
@@ -102,8 +103,9 @@ kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/re
 ## The implementations
 
 All three rows below are **conformant** Gateway API controllers on the official
-[implementations registry](https://gateway-api.sigs.k8s.io/implementations/)
-(checked 2026-06): Traefik Proxy (v1.5.1), Istio (v1.5.1), Cilium (v1.5.1), Calico (v1.4.1).
+[implementations registry](https://gateway-api.sigs.k8s.io/implementations/). Newest
+[conformance report](https://github.com/kubernetes-sigs/gateway-api/tree/main/conformance/reports)
+of each (checked 2026-12-30): Traefik v1.7.0, Istio v1.7.0, Cilium v1.6.1, Calico v1.5.1.
 
 | | **Traefik** (this project's default proxy) | **Istio** | **Cilium / Calico** (CNI-integrated) |
 |---|---|---|---|
@@ -112,31 +114,30 @@ All three rows below are **conformant** Gateway API controllers on the official
 | **GatewayClass name** | `traefik` (chart can auto-create) | `istio` (built-in; also `istio-remote`, `istio-waypoint`, `istio-east-west`) | `cilium` / a default class from the operator |
 | **Deployment model** | In-process provider in the **existing single Traefik pod** — no extra workload | `istiod` control plane **+ one Envoy Deployment+Service auto-provisioned per `Gateway`** (named `<gateway>-<class>`) | Built into the CNI agent/operator (Cilium: built-in Envoy; Calico: Envoy Gateway) |
 | **Footprint** | None beyond Traefik (already running) | Heaviest: `istiod` + per-gateway Envoy (sidecar Envoy ≈ 0.2 vCPU / 60 MB at 1k req/s; `istiod` scales with config — Istio docs give no fixed number) | CNI-level; replaces kindnet |
-| **Channels** | HTTPRoute, GRPCRoute, BackendTLSPolicy (standard); TCPRoute + **TLSRoute via `experimentalChannel`** | HTTPRoute (standard); experimental routes supported | varies |
+| **Channels** | HTTPRoute, GRPCRoute, TCPRoute, TLSRoute, ListenerSet, BackendTLSPolicy (standard); alpha features via `experimentalChannel` | HTTPRoute (standard); experimental routes supported | varies |
 | **Install onto a running kind cluster?** | ✅ yes (already installed) | ✅ yes (over the existing CNI — Istio is **not** a CNI) | ❌ no — a CNI is chosen at **cluster creation** (`disableDefaultCNI`), i.e. a cluster recreate |
 | **Best for** | Lightweight north-south ingress; the default here | North-south ingress **and** east-west mesh (GAMMA); advanced traffic management | One dataplane for pod networking **and** L7 gateway (eBPF / Envoy) |
 
 ### Traefik (Gateway API mode)
 
 Traefik v3 has shipped a production-ready Gateway API provider since v3.1 and is
-conformant at Gateway API **v1.5.1**. In this project it is **already running**
+conformant at Gateway API **v1.7.0**. In this project it is **already running**
 as a classic Ingress controller; the Gateway API provider is a second,
 independent in-process provider — enabling it does **not** disable Ingress, and
 adds **no new pod**. Enable in the Helm chart with:
 
 ```bash
 --set providers.kubernetesGateway.enabled=true
-# optionally: --set providers.kubernetesGateway.experimentalChannel=true   # TCPRoute/TLSRoute
+# optionally: --set providers.kubernetesGateway.experimentalChannel=true   # alpha features only
 ```
 
 The chart can also auto-create a default `traefik` GatewayClass and a default
 `Gateway` (`gatewayClass.enabled` / `gateway.enabled`). `make gateway-traefik`
 enables the provider and applies the demo `Gateway` + `HTTPRoute`s.
 
-> ⚠️ **`TLSRoute` is an experimental-channel resource.** Traefik v3 supports it,
-> but it needs the `experimental-install.yaml` CRDs **and**
-> `providers.kubernetesGateway.experimentalChannel=true`. (`HTTPRoute` and
-> `GRPCRoute` are standard-channel and need neither.)
+> **`TCPRoute` and `TLSRoute` no longer need `experimentalChannel`.** Both are `v1`
+> in the standard channel as of Gateway API v1.7, and Traefik v3.8 lists them among
+> its [standard-channel resources](https://doc.traefik.io/traefik/reference/install-configuration/providers/kubernetes/kubernetes-gateway/).
 
 ### Istio (Gateway API mode)
 
@@ -150,9 +151,10 @@ GatewayClass `istio`). Key facts for a kind lab:
   `gatewayClassName: istio` **auto-provisions** an Envoy `Deployment` + `Service`
   named `<gateway>-istio`; that Service is `LoadBalancer`, so cloud-provider-kind
   gives it its own IP.
-- **CRDs must be installed first, and version-compatible** — Istio ≤ 1.29 +
-  Gateway API v1.5 CRDs makes `istiod` crash-loop (analyzer check `IST0176`).
-  This project pins Istio **1.30.2**, which supports v1.5.x CRDs.
+- **CRDs must be installed first, and version-compatible** — Istio skips a
+  resource kind whose CRD is older than the minimum it needs (analyzer check
+  `IST0176`). This project pins Istio **1.32.2**, which vendors Gateway API
+  v1.7.0, against v1.7.1 CRDs.
 - **GAMMA** (Gateway API for Mesh) extends the same API to **east-west** traffic
   by setting an HTTPRoute's `parentRef` to a **Service** instead of a Gateway —
   out of scope here (we only wire north-south ingress), but it's why Istio is
@@ -183,13 +185,13 @@ CNI, and kind installs `kindnetd` by default; switching CNIs is a
 **separate** cluster, not an `install-all` add-on:
 
 ```bash
-make cilium-cluster          # dedicated `cilium` cluster: Cilium 1.19.5 CNI + Gateway API + demo HTTPRoute
+make cilium-cluster          # dedicated `cilium` cluster: Cilium 1.20.6 CNI + Gateway API + demo HTTPRoute
 make cilium-cluster-destroy  # delete it
 ```
 
 Under the hood this creates a kind cluster with `disableDefaultCNI: true` +
 `kubeProxyMode: none` so Cilium owns pod networking and kube-proxy replacement,
-installs Cilium's own Gateway API v1.4.1 CRDs, and exposes the demo Gateway on a
+installs Cilium's own Gateway API v1.6.1 CRDs, and exposes the demo Gateway on a
 Cilium Node-IPAM LoadBalancer IP (full detail in
 [§ Cilium Gateway API on KinD](#cilium-gateway-api-on-kind-dedicated-cluster)).
 The kind docs note `disableDefaultCNI` is *"a power user feature with limited
@@ -256,7 +258,7 @@ _Source: [`docs/diagrams/gateway-coexistence.puml`](diagrams/gateway-coexistence
   Gateway/kgateway each provision a **per-Gateway** data plane; Kong (KIC) uses
   the **unmanaged** model (one shared proxy Service). Each adds real weight, so
   all are opt-in, not part of `install-all`. All seven vendor a Gateway API
-  client **≥ v1.2.0**, so they share the experimental-channel v1.6.0 CRDs without
+  client **≥ v1.2.0**, so they share the experimental-channel v1.7.1 CRDs without
   the `supportedFeatures` crash that dropped HAProxy.
 - **A "CNI gateway" (Antrea):** ❌ not a thing — Antrea is a CNI (see above).
 - **Cilium/Calico (CNI gateway):** ⚠️ a **separate cluster** — a CNI is chosen at
@@ -271,15 +273,15 @@ _Source: [`docs/diagrams/gateway-coexistence.puml`](diagrams/gateway-coexistence
 | Target | What it does | Reach it at |
 |--------|--------------|-------------|
 | `make ingress-traefik` | **Default.** Traefik as a classic Ingress controller (`ingressClassName: traefik`), hostPort 80/443 | `http://<app>.localdev.me/` via `localhost` |
-| `make ingress-haproxy` | Opt-in. HAProxy (haproxytech `kubernetes-ingress`, chart `1.52.1`) as an alternative classic Ingress controller (`ingressClassName: haproxy`) on its own LB IP, fronting the same demo apps. Immune to the GW API floor (a classic Ingress controller never watches `GatewayClass`). | `curl -H 'Host: helloweb.localdev.me' http://<haproxy-LB-IP>/` |
-| `make ingress-nginx` | Opt-in. NGINX Inc. (`nginxinc/kubernetes-ingress`, F5 OSS, chart `2.6.1` — distinct from the retired community `ingress-nginx`) as an alternative classic Ingress controller (`ingressClassName: nginx`) on its own LB IP. `IngressClass nginx` ≠ NGF's `GatewayClass nginx` (different API objects). | `curl -H 'Host: helloweb.localdev.me' http://<nginx-LB-IP>/` |
+| `make ingress-haproxy` | Opt-in. HAProxy (haproxytech `kubernetes-ingress`, chart `1.58.3`) as an alternative classic Ingress controller (`ingressClassName: haproxy`) on its own LB IP, fronting the same demo apps. Immune to the GW API floor (a classic Ingress controller never watches `GatewayClass`). | `curl -H 'Host: helloweb.localdev.me' http://<haproxy-LB-IP>/` |
+| `make ingress-nginx` | Opt-in. NGINX Inc. (`nginxinc/kubernetes-ingress`, F5 OSS, chart `2.9.2` — distinct from the retired community `ingress-nginx`) as an alternative classic Ingress controller (`ingressClassName: nginx`) on its own LB IP. `IngressClass nginx` ≠ NGF's `GatewayClass nginx` (different API objects). | `curl -H 'Host: helloweb.localdev.me' http://<nginx-LB-IP>/` |
 | `make gateway-traefik` | Opt-in. Installs Gateway API CRDs (pinned), enables Traefik's Gateway API provider, applies a `Gateway` + `HTTPRoute`s for the demo apps on `*.gw.localdev.me` | `curl -H 'Host: helloweb.gw.localdev.me' http://localhost/` (same Traefik hostPort, now also via Gateway API) |
 | `make gateway-istio` | Opt-in. Installs Gateway API CRDs + Istio (minimal) + an Istio `Gateway` + `HTTPRoute`s for the **same** demo apps on the original `*.localdev.me` hosts | `curl -H 'Host: helloweb.localdev.me' http://<istio-gateway-LB-IP>/` |
-| `make gateway-nginx` | Opt-in. Installs Gateway API CRDs + NGINX Gateway Fabric (OSS, chart `2.6.6`, GatewayClass `nginx`) + a `Gateway` + `HTTPRoute`s for the **same** demo apps on the original `*.localdev.me` hosts. Provisions a per-Gateway `ngf-nginx` data-plane Service with its own LB IP | `curl -H 'Host: helloweb.localdev.me' http://<ngf-gateway-LB-IP>/` |
-| `make gateway-contour` | Opt-in. Installs Project Contour (Gateway provisioner, `v1.33.5`, GatewayClass `contour`) + a `Gateway` + `HTTPRoute`s for the **same** demo apps. Provisions a per-Gateway `envoy-contour` Service with its own LB IP. The bundled Gateway API CRDs are stripped so the shared experimental-channel CRDs aren't clobbered. On the cluster's v1.6.0 CRDs the GatewayClass reports `SupportedVersion=False` but still routes correctly (best-effort reconcile — Gateway Programmed, routes Accepted) | `curl -H 'Host: helloweb.localdev.me' http://<contour-gateway-LB-IP>/` |
-| `make gateway-envoy` | Opt-in. Installs Envoy Gateway (CNCF, chart `v1.8.2`, GatewayClass `envoy`) + a `Gateway` (`eg`) + `HTTPRoute`s for the **same** demo apps. Reuses the shared GW API CRDs (`crds.gatewayAPI.enabled=false` + `--skip-crds`) and installs only its own `gateway.envoyproxy.io` CRDs. Provisions a per-Gateway Envoy Service in `envoy-gateway-system` with a **generated** name (discovered by `gateway.envoyproxy.io/owning-gateway-*` labels) and its own LB IP. Vendors Gateway API v1.5.1 exactly | `curl -H 'Host: helloweb.localdev.me' http://<envoy-gateway-LB-IP>/` |
-| `make gateway-kgateway` | Opt-in. Installs kgateway (CNCF, formerly Gloo OSS, `v2.3.5`, GatewayClass `kgateway`) + a `Gateway` (`kgw`) + `HTTPRoute`s for the **same** demo apps. Its CRD chart ships only `gateway.kgateway.dev` CRDs (never touches the shared GW API CRDs). Provisions a per-Gateway `kgw` Envoy Service with its own LB IP. Vendors Gateway API v1.5.1 exactly | `curl -H 'Host: helloweb.localdev.me' http://<kgateway-LB-IP>/` |
-| `make gateway-kong` | Opt-in. Installs Kong Ingress Controller (umbrella chart `kong/ingress` `0.24.0`, DB-less, GatewayClass `kong`) + a `Gateway` (`kong`) + `HTTPRoute`s for the **same** demo apps. **Unmanaged-Gateway model**: rather than a per-Gateway data plane, the GatewayClass is bound (via `konghq.com/gatewayclass-unmanaged: "true"`) to the chart's single Kong proxy `LoadBalancer` Service — so Kong's Gateway API listeners AND its classic Ingress (`ingressClassName: kong`) share one LB IP. KIC vendors Gateway API v1.3.0 (≥ the v1.2.0 floor) | `curl -H 'Host: helloweb.localdev.me' http://<kong-proxy-LB-IP>/` |
+| `make gateway-nginx` | Opt-in. Installs Gateway API CRDs + NGINX Gateway Fabric (OSS, chart `2.9.2`, GatewayClass `nginx`) + a `Gateway` + `HTTPRoute`s for the **same** demo apps on the original `*.localdev.me` hosts. Provisions a per-Gateway `ngf-nginx` data-plane Service with its own LB IP | `curl -H 'Host: helloweb.localdev.me' http://<ngf-gateway-LB-IP>/` |
+| `make gateway-contour` | Opt-in. Installs Project Contour (Gateway provisioner, `v1.34.0`, GatewayClass `contour`) + a `Gateway` + `HTTPRoute`s for the **same** demo apps. Provisions a per-Gateway `envoy-contour` Service with its own LB IP. The bundled Gateway API CRDs are stripped so the shared experimental-channel CRDs aren't clobbered. Contour supports Gateway API v1.3.0, so on the cluster's v1.7.1 CRDs the GatewayClass reports `SupportedVersion=False` but still routes correctly (best-effort reconcile — Gateway Programmed, routes Accepted) | `curl -H 'Host: helloweb.localdev.me' http://<contour-gateway-LB-IP>/` |
+| `make gateway-envoy` | Opt-in. Installs Envoy Gateway (CNCF, chart `v1.10.1`, GatewayClass `envoy`) + a `Gateway` (`eg`) + `HTTPRoute`s for the **same** demo apps. Reuses the shared GW API CRDs (`crds.gatewayAPI.enabled=false` + `--skip-crds`) and installs only its own `gateway.envoyproxy.io` CRDs. Provisions a per-Gateway Envoy Service in `envoy-gateway-system` with a **generated** name (discovered by `gateway.envoyproxy.io/owning-gateway-*` labels) and its own LB IP. Vendors Gateway API v1.6.1 | `curl -H 'Host: helloweb.localdev.me' http://<envoy-gateway-LB-IP>/` |
+| `make gateway-kgateway` | Opt-in. Installs kgateway (CNCF, formerly Gloo OSS, `v2.5.3`, GatewayClass `kgateway`) + a `Gateway` (`kgw`) + `HTTPRoute`s for the **same** demo apps. Its CRD chart ships only `gateway.kgateway.dev` CRDs (never touches the shared GW API CRDs). Provisions a per-Gateway `kgw` Envoy Service with its own LB IP. Vendors Gateway API v1.7.0 | `curl -H 'Host: helloweb.localdev.me' http://<kgateway-LB-IP>/` |
+| `make gateway-kong` | Opt-in. Installs Kong Ingress Controller (umbrella chart `kong/ingress` `0.25.0`, DB-less, GatewayClass `kong`) + a `Gateway` (`kong`) + `HTTPRoute`s for the **same** demo apps. **Unmanaged-Gateway model**: rather than a per-Gateway data plane, the GatewayClass is bound (via `konghq.com/gatewayclass-unmanaged: "true"`) to the chart's single Kong proxy `LoadBalancer` Service — so Kong's Gateway API listeners AND its classic Ingress (`ingressClassName: kong`) share one LB IP. KIC vendors Gateway API v1.3.0 (≥ the v1.2.0 floor) | `curl -H 'Host: helloweb.localdev.me' http://<kong-proxy-LB-IP>/` |
 
 All `gateway-*` targets are idempotent on the shared Gateway API CRDs
 (install-if-absent), require **cloud-provider-kind** to be running (for LB IPs),
@@ -291,7 +293,7 @@ Smoke coverage for the Gateway API paths is gated behind `TEST_GATEWAY_API=yes`
 > **The shared CRDs are the experimental channel.** `kind-add-gateway-api-crds.sh`
 > installs the **experimental** channel (a strict superset of standard) because
 > Project Contour's controller hard-requires `TLSRoute@v1alpha2` at startup — a
-> resource served only by the experimental channel. Traefik, Istio, NGINX
+> version served only by the experimental channel (standard serves `v1`). Traefik, Istio, NGINX
 > Gateway Fabric, Envoy Gateway and kgateway use only the v1 GA resources, which
 > are identical across channels, so the superset satisfies every controller. The
 > CRDs are applied with `kubectl apply --server-side` (the experimental
@@ -304,19 +306,19 @@ Smoke coverage for the Gateway API paths is gated behind `TEST_GATEWAY_API=yes`
 > ([PR #3200](https://github.com/kubernetes-sigs/gateway-api/pull/3200)); v1.4
 > only graduated the field to the standard channel and v1.5 did not re-change its
 > type. So any controller whose vendored `sigs.k8s.io/gateway-api` is **≥ v1.2.0**
-> deserializes the field natively and coexists on these v1.6.0 CRDs. The six wired
-> controllers all clear it (Traefik/Istio/NGF/Envoy Gateway/kgateway vendor
-> v1.5.x; Kong/KIC vendors v1.3.0).
+> deserializes the field natively and coexists on these v1.7.1 CRDs. The seven wired
+> controllers all clear it (Traefik/Istio/NGF/kgateway vendor v1.7.0, Envoy
+> Gateway v1.6.1, Contour and Kong/KIC v1.3.0).
 >
-> **HAProxy Ingress was evaluated and dropped.** Its current stable release
-> (`v0.16.1`) vendors a **pre-v1.2.0** Gateway API client where
+> **HAProxy Ingress was evaluated and dropped (June 2026).** Its stable release
+> at the time (`v0.16.1`) vendored a **pre-v1.2.0** Gateway API client where
 > `GatewayClassStatus.supportedFeatures` is still `[]string`, so once a sibling
-> controller populates the field in the v1.6.0 `[]object` form its GatewayClass
+> controller populates the field in the v1.7.1 `[]object` form its GatewayClass
 > informer fails to unmarshal and the controller crash-loops (never becomes
 > ready). This is independent of channel (the field is structured in standard
-> too). Compatibility only returns in the `v0.17.0-alpha` prerelease line; pinning
-> a demo lab to an alpha was not worth it, so HAProxy is not wired as a Gateway
-> API controller here. (Note: this is the *Gateway API mode* of
+> too). The later stable `v0.17.1` vendors Gateway API v1.6.3, so that crash should
+> be gone; it has not been re-tested here, and HAProxy is still not wired as a
+> Gateway API controller. (Note: this is the *Gateway API mode* of
 > `jcmoraisjr/haproxy-ingress`. The official `haproxytech/kubernetes-ingress` as a
 > **classic Ingress** controller is immune — it never watches `GatewayClass`, just
 > logs one warning about the unrecognised GW API CRD version and serves Ingress
@@ -340,7 +342,7 @@ Let's Encrypt **HTTP-01** can't reach them, and **DNS-01** needs a real owned
 domain + provider token. So this lab uses a **local self-signed CA** instead:
 offline, no secrets, and you trust the CA cert yourself.
 
-**The chain (`make cert-manager`).** cert-manager **v1.20.3** is installed via
+**The chain (`make cert-manager`).** cert-manager **v1.22.0** is installed via
 its OCI Helm chart with **`config.enableGatewayAPI=true`** — the current flag
 (*"since cert-manager 1.15, Gateway API support is no longer gated behind a
 feature flag"*; the old `--feature-gates=ExperimentalGatewayAPISupport` is
@@ -422,12 +424,12 @@ make cilium-cluster          # create the `cilium` cluster: Cilium CNI + Gateway
 make cilium-cluster-destroy  # delete it
 ```
 
-`make cilium-cluster` creates a separate KinD cluster (name `cilium`, context `kind-cilium`, overridable via `CILIUM_CLUSTER_NAME`) running **Cilium 1.19.5 as the CNI** with its Gateway API controller enabled, and routes the demo `helloweb` app through a `Gateway` + `HTTPRoute` reachable from the host. The script self-asserts `curl -H 'Host: helloweb.localdev.me' http://<lb-ip>/` returns the app body before reporting success; `make cilium-cluster-destroy` deletes the cluster.
+`make cilium-cluster` creates a separate KinD cluster (name `cilium`, context `kind-cilium`, overridable via `CILIUM_CLUSTER_NAME`) running **Cilium 1.20.6 as the CNI** with its Gateway API controller enabled, and routes the demo `helloweb` app through a `Gateway` + `HTTPRoute` reachable from the host. The script self-asserts `curl -H 'Host: helloweb.localdev.me' http://<lb-ip>/` returns the app body before reporting success; `make cilium-cluster-destroy` deletes the cluster.
 
 The wiring decisions, and the deep-research + spike (2026-07-08, primary-sourced) that validated them:
 
-- **LB IP via Cilium Node IPAM** (`loadBalancerClass: io.cilium/node`) — the Gateway's `LoadBalancer` Service is assigned a **node IP** on the kind docker subnet, already host-routable, with **no L2 announcements** and **no cloud-provider-kind**. Node IPAM is attached through a **GatewayClass-level** `parametersRef` → `CiliumGatewayClassConfig` (Cilium 1.19 does not honour the per-`Gateway` `infrastructure.parametersRef`); because `loadBalancerClass` is immutable, the Gateway is recreated after the GatewayClass is patched.
-- **Gateway API CRDs pinned to v1.4.1** — Cilium 1.19's own tested version, deliberately **not** the lab's shared experimental **v1.6.0**. A newer CRD set re-introduces the `GatewayClass.status.supportedFeatures` `[]string`→`[]object` skew that dropped HAProxy, so the dedicated cluster installs its own CRDs and never reuses `scripts/kind-add-gateway-api-crds.sh`. `CILIUM_GATEWAY_API_VERSION` is coupled to `CILIUM_VERSION` and intentionally not Renovate-tracked (bump both together).
+- **LB IP via Cilium Node IPAM** (`loadBalancerClass: io.cilium/node`) — the Gateway's `LoadBalancer` Service is assigned a **node IP** on the kind docker subnet, already host-routable, with **no L2 announcements** and **no cloud-provider-kind**. Node IPAM is attached through a **GatewayClass-level** `parametersRef` → `CiliumGatewayClassConfig` (Cilium, checked through 1.20, does not honour the per-`Gateway` `infrastructure.parametersRef`); because `loadBalancerClass` is immutable, the Gateway is recreated after the GatewayClass is patched.
+- **Gateway API CRDs pinned to v1.6.1** — the minimum Cilium 1.20 requires, deliberately **not** the lab's shared **v1.7.1**. An older set breaks Cilium 1.20, which needs `TLSRoute` at `v1`; a newer one is untested with it. So the dedicated cluster installs its own CRDs and never reuses `scripts/kind-add-gateway-api-crds.sh`. `CILIUM_GATEWAY_API_VERSION` is coupled to `CILIUM_VERSION` and intentionally not Renovate-tracked (bump both together).
 - **CI:** [`.github/workflows/gateway-cilium.yml`](../.github/workflows/gateway-cilium.yml) — weekly Sunday 09:00 UTC cron + `workflow_dispatch` + push on the cilium files; runs `make cilium-cluster` (self-asserting the app body on the Node-IPAM LB IP), asserts a wrong `Host` returns `404`, then tears the cluster down.
 
 ### Why it's a separate cluster (settled)
@@ -447,19 +449,21 @@ The lab's backlog long cited `cilium/cilium#43819` ("no external traffic for Cil
 
 The spike was run on a dedicated `cilium-spike` KinD cluster (Cilium **1.19.5**, kube-proxy-free, Gateway API **v1.4.1** CRDs). Results:
 
-- **GatewayClass `cilium` reached `Accepted=True` with no `supportedFeatures` crash** — pinning Cilium's own **v1.4.1** CRDs (not the lab's shared v1.6.0) avoided the `[]string`→`[]object` skew that dropped HAProxy. This confirms the CRD-version rule above.
+- **GatewayClass `cilium` reached `Accepted=True` with no `supportedFeatures` crash** — pinning Cilium's own **v1.4.1** CRDs (not the lab's shared set, v1.6.0 at the time) avoided the `[]string`→`[]object` skew that dropped HAProxy. This confirms the CRD-version rule above.
 - **External L7 traffic reaches the HTTPRoute backend on KinD's veth.** `curl -H 'Host: helloweb.cilium.test' http://<node-ip>:<gateway-nodeport>/` returned the app body (`Hello, world!`), and a wrong `Host` returned **`404`** — proving real Gateway/HTTPRoute host-matching through Cilium's eBPF → L7 TPROXY → Envoy path, i.e. **the #46260 non-bridge bug class does NOT reproduce on KinD's veth.**
 - **LB delivery — the spike proved the NodePort/L7 path and weighed the options; the shipped `make cilium-cluster` uses Cilium Node IPAM** (`CiliumGatewayClassConfig` `service.loadBalancerClass: io.cilium/node`), which gives the `cilium-gateway-<name>` LoadBalancer Service a host-routable **node IP** with no L2 announcements and no cloud-provider-kind (see the section lead). The Service's **NodePort** and a cloud-provider-kind–fronted LB IP were the fallbacks considered — both work, but Node IPAM is the L2-free native path that keeps the cluster self-contained.
 
 **Verdict: GO — now shipped.** Feasibility was proven end-to-end and `make cilium-cluster` implements it: a dedicated-cluster script (`scripts/kind-cilium-cluster.sh`, kind config in `k8s/cilium/`) + a demo Gateway/HTTPRoute on a Cilium Node-IPAM LB IP + the scheduled `gateway-cilium` e2e that host-curls the app body (the same body-assert as `e2e-smoke.sh`).
 
-### The spike (reproducible recipe)
+### The spike (historical recipe, July 2026)
+
+Kept as a record of how feasibility was shown on Cilium 1.19.5. For the current versions and steps, read `scripts/kind-cilium-cluster.sh`.
 
 A dedicated kind cluster, Cilium v1.19.5, and — critically — the **lowest-risk LB delivery first**:
 
 1. **kind config**: `networking: { disableDefaultCNI: true, kubeProxyMode: "none" }`.
 2. **Cilium**: `helm install cilium cilium/cilium --version 1.19.5 -n kube-system --set kubeProxyReplacement=true --set k8sServiceHost=<cluster>-control-plane --set k8sServicePort=6443 --set gatewayAPI.enabled=true --set l7Proxy=true`.
-3. **CRDs — pin Cilium's OWN version, NOT the lab's v1.6.0.** Cilium v1.19.5 vendors/targets Gateway API **v1.4.1–v1.5.1**; the lab's shared **experimental v1.6.0** is a 2-minor-ahead skew, and the `GatewayClass.status.supportedFeatures` `[]string`→`[]object` mismatch is the **exact class that dropped HAProxy** from this lab. Install v1.5.x standard+experimental on the Cilium cluster; never reuse `scripts/kind-add-gateway-api-crds.sh`.
+3. **CRDs — pin Cilium's OWN version, NOT the lab's (v1.6.0 at the time).** Cilium v1.19.5 vendors/targets Gateway API **v1.4.1–v1.5.1**; the lab's shared **experimental v1.6.0** is a 2-minor-ahead skew, and the `GatewayClass.status.supportedFeatures` `[]string`→`[]object` mismatch is the **exact class that dropped HAProxy** from this lab. Install v1.5.x standard+experimental on the Cilium cluster; never reuse `scripts/kind-add-gateway-api-crds.sh`.
 4. **LB IP via Cilium Node IPAM first** (`loadBalancerClass: io.cilium/node`): the Gateway's LB Service gets a **node IP**, already host-routable on the kind docker subnet, with **no L2 announcements** — this sidesteps the entire #46260 bug class. Only if Node IPAM fails, fall back to LB-IPAM + `CiliumL2AnnouncementPolicy` (a pool inside `docker network inspect kind`'s subnet), then cloud-provider-kind (unproven for the Gateway path — do not assume it dodges the bug).
 5. **Gate = host-curl the demo body**: `curl <gateway-lb-ip>/` from the host returns the app body, mirroring `e2e-smoke.sh`. **Fail-fast on the GatewayClass `supportedFeatures` check first** — if the class never goes `Accepted` (CRD skew) or the L7LB external path times out (the #46260 class on KinD's veth), record the tested-KinD negative result and keep the item deferred.
 
@@ -476,7 +480,7 @@ Gateway API
 - GatewayClass / HTTPRoute references — <https://gateway-api.sigs.k8s.io/reference/api-types/gatewayclass/> · <https://gateway-api.sigs.k8s.io/reference/api-types/httproute/>
 - Implementer's Guide (controllerName reconcile rule) — <https://gateway-api.sigs.k8s.io/guides/implementers/>
 - Kubernetes concept — <https://kubernetes.io/docs/concepts/services-networking/gateway/>
-- Releases (v1.6.0) — <https://github.com/kubernetes-sigs/gateway-api/releases>
+- Releases (v1.7.1) — <https://github.com/kubernetes-sigs/gateway-api/releases>
 
 Traefik
 - Gateway API routing reference — <https://doc.traefik.io/traefik/reference/routing-configuration/kubernetes/gateway-api/>

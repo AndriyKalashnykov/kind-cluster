@@ -11,18 +11,18 @@ Spin up a Kubernetes cluster in Docker ([KinD](https://kind.sigs.k8s.io/)) and r
 
 | Component | Technology | Rationale |
 |-----------|-----------|-----------|
-| Cluster | [KinD](https://kind.sigs.k8s.io/) v0.32.0 on Docker | Fastest local k8s — single binary, multi-node config, no VM overhead |
-| Ingress | [Traefik](https://traefik.io/) v3 (chart 41.x) | Replaces the [retired](https://www.kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/) ingress-nginx; supports `networking.k8s.io/v1` Ingress + Gateway API on one binary |
-| Gateway API (opt-in) | 7 controllers on [Gateway API](https://gateway-api.sigs.k8s.io/) v1.6.0 (experimental channel) | Traefik GW provider, Istio 1.30.2, NGF 2.6.6, Contour v1.33.5, Envoy Gateway v1.8.2, kgateway v2.3.5, Kong 0.24.0 — all coexist on one cluster, each its own LB IP, routing the same apps. See [Gateway API controllers](#gateway-api-controllers-feature-matrix). |
-| Gateway API — CNI (opt-in) | [Cilium](https://cilium.io/) 1.19.5 (Gateway API CRDs v1.4.1) in a **dedicated** cluster | A CNI-integrated Gateway API must *be* the cluster's CNI, so it can't join the shared cluster — `make cilium-cluster` stands up a separate KinD+Cilium cluster serving the demo app on a Node-IPAM LB IP. See [Cilium Gateway API](docs/gateway-api-ingress.md#cilium-gateway-api-on-kind-dedicated-cluster). |
-| Alternative Ingress (opt-in) | [HAProxy](https://github.com/haproxytech/kubernetes-ingress) 1.52.1, [NGINX Inc.](https://github.com/nginx/kubernetes-ingress) (F5 OSS) 2.6.1 | Classic Ingress controllers alongside Traefik, each on its own LB IP via a distinct `ingressClassName`. See [Alternative classic Ingress](#alternative-classic-ingress-controllers-opt-in). |
-| TLS / HTTPS (opt-in) | [cert-manager](https://cert-manager.io/) v1.20.3 + local CA + [sslip.io](https://sslip.io) | Trusted HTTPS (no `-k`) for every front door — fully offline, no Let's Encrypt, no public domain. `make cert-manager` then `make tls` / `make tls-all`. See [HTTPS with a locally-trusted CA](#https-with-a-locally-trusted-ca). |
+| Cluster | [KinD](https://kind.sigs.k8s.io/) v0.33.0 on Docker | Fastest local k8s — single binary, multi-node config, no VM overhead |
+| Ingress | [Traefik](https://traefik.io/) v3 (chart 43.x) | Replaces the [retired](https://www.kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/) ingress-nginx; supports `networking.k8s.io/v1` Ingress + Gateway API on one binary |
+| Gateway API (opt-in) | 7 controllers on [Gateway API](https://gateway-api.sigs.k8s.io/) v1.7.1 (experimental channel) | Traefik GW provider, Istio 1.32.2, NGF 2.9.2, Contour v1.34.0, Envoy Gateway v1.10.1, kgateway v2.5.3, Kong 0.25.0 — all coexist on one cluster, each its own LB IP, routing the same apps. See [Gateway API controllers](#gateway-api-controllers-feature-matrix). |
+| Gateway API — CNI (opt-in) | [Cilium](https://cilium.io/) 1.20.6 (Gateway API CRDs v1.6.1) in a **dedicated** cluster | A CNI-integrated Gateway API must *be* the cluster's CNI, so it can't join the shared cluster — `make cilium-cluster` stands up a separate KinD+Cilium cluster serving the demo app on a Node-IPAM LB IP. See [Cilium Gateway API](docs/gateway-api-ingress.md#cilium-gateway-api-on-kind-dedicated-cluster). |
+| Alternative Ingress (opt-in) | [HAProxy](https://github.com/haproxytech/kubernetes-ingress) 1.58.3, [NGINX Inc.](https://github.com/nginx/kubernetes-ingress) (F5 OSS) 2.9.2 | Classic Ingress controllers alongside Traefik, each on its own LB IP via a distinct `ingressClassName`. See [Alternative classic Ingress](#alternative-classic-ingress-controllers-opt-in). |
+| TLS / HTTPS (opt-in) | [cert-manager](https://cert-manager.io/) v1.22.0 + local CA + [sslip.io](https://sslip.io) | Trusted HTTPS (no `-k`) for every front door — fully offline, no Let's Encrypt, no public domain. `make cert-manager` then `make tls` / `make tls-all`. See [HTTPS with a locally-trusted CA](#https-with-a-locally-trusted-ca). |
 | Load Balancer (default) | [cloud-provider-kind](https://github.com/kubernetes-sigs/cloud-provider-kind) v0.12.0 | One host container watches `Service: LoadBalancer` and hands out IPs from the `kind` docker bridge — routable from your laptop with zero extra setup. Kind-team maintained. |
-| Load Balancer (alternative) | [MetalLB](https://metallb.universe.tf/) v0.16.1 | In-cluster install (controller + `speaker` DaemonSet + CRDs). Pick it when you need L2/BGP announcement parity with prod. Enable with `LB=metallb make install-all` — see [Which LoadBalancer?](#which-loadbalancer). |
-| Storage (RWX) | [csi-driver-nfs](https://github.com/kubernetes-csi/csi-driver-nfs) v4.13.4 | Same driver backs both in-cluster and host-NFS modes — only the StorageClass differs |
+| Load Balancer (alternative) | [MetalLB](https://metallb.universe.tf/) v0.16.2 | In-cluster install (controller + `speaker` DaemonSet + CRDs). Pick it when you need L2/BGP announcement parity with prod. Enable with `LB=metallb make install-all` — see [Which LoadBalancer?](#which-loadbalancer). |
+| Storage (RWX) | [csi-driver-nfs](https://github.com/kubernetes-csi/csi-driver-nfs) v4.13.6 | Same driver backs both in-cluster and host-NFS modes — only the StorageClass differs |
 | Observability | [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts) | One-shot Prometheus + Grafana + Alertmanager + node-exporter for HPA / dashboards |
-| Metrics (opt-in) | [metrics-server](https://github.com/kubernetes-sigs/metrics-server) (chart 3.13.1) | `kubectl top` + Horizontal Pod Autoscaler support. `make metrics-server`. |
-| Web UI | [Headlamp](https://github.com/kubernetes-sigs/headlamp) 0.43.x | SIG-UI-endorsed Kubernetes UI (successor to the archived `kubernetes/dashboard`); single-pod ClusterIP with token-based login |
+| Metrics (opt-in) | [metrics-server](https://github.com/kubernetes-sigs/metrics-server) (chart 3.14.0) | `kubectl top` + Horizontal Pod Autoscaler support. `make metrics-server`. |
+| Web UI | [Headlamp](https://github.com/kubernetes-sigs/headlamp) 0.47.x | SIG-UI-endorsed Kubernetes UI (successor to the archived `kubernetes/dashboard`); single-pod ClusterIP with token-based login |
 | CI | GitHub Actions | `make deps` + `make kind-create` — same Makefile path users hit locally; `static-check` runs on every push/PR, and the full install-scripts KinD `e2e` runs on `v*` tag pushes (weekly sibling suites cover `main` between tags) |
 
 ## Quick Start
@@ -105,7 +105,7 @@ Switching providers on a live cluster requires tearing down the first one — ea
 
 ## Ingress vs Gateway API
 
-The default routing path is **classic Ingress** (`networking.k8s.io/v1`, `ingressClassName: traefik`) — the simplest thing that works. The Kubernetes **[Gateway API](https://gateway-api.sigs.k8s.io/)** is its GA successor (the Ingress API is frozen; ingress-nginx retired March 2026 — the reason this project moved to Traefik). **Traefik**, **Istio**, **NGINX Gateway Fabric**, **Contour**, **Envoy Gateway**, **kgateway**, and **Kong** are all conformant Gateway API controllers and can be enabled here opt-in, each routing the **same** demo apps:
+The default routing path is **classic Ingress** (`networking.k8s.io/v1`, `ingressClassName: traefik`) — the simplest thing that works. The Kubernetes **[Gateway API](https://gateway-api.sigs.k8s.io/)** is its GA successor (the Ingress API is frozen; ingress-nginx was archived in March 2026 — the reason this project moved to Traefik). **Traefik**, **Istio**, **NGINX Gateway Fabric**, **Contour**, **Envoy Gateway**, **kgateway**, and **Kong** are all conformant Gateway API controllers and can be enabled here opt-in, each routing the **same** demo apps:
 
 ```bash
 make gateway-traefik    # enable Traefik's Gateway API provider (same pod also keeps classic Ingress)
@@ -117,7 +117,7 @@ make gateway-kgateway   # add kgateway (CNCF, formerly Gloo OSS), its own LB IP,
 make gateway-kong       # add Kong (KIC, unmanaged Gateway), its own LB IP, same backends (also serves classic Ingress)
 ```
 
-All seven vendor a Gateway API **≥ v1.2.0** client (v1.5.x for most; Kong/KIC v1.3.0), so they coexist on the shared experimental-channel CRDs without the `supportedFeatures` deserialization crash that dropped HAProxy — whose client predated the v1.2.0 `[]string`→`[]object` change to `GatewayClass.status.supportedFeatures`.
+All seven vendor a Gateway API **≥ v1.2.0** client (v1.6.1 or v1.7.0 for most; Contour and Kong/KIC v1.3.0), so they coexist on the shared experimental-channel CRDs without the `supportedFeatures` deserialization crash that dropped HAProxy — whose client predated the v1.2.0 `[]string`→`[]object` change to `GatewayClass.status.supportedFeatures`.
 
 They coexist because each GatewayClass has a distinct `controllerName` and cloud-provider-kind gives each gateway its own LoadBalancer IP. **Antrea is *not* in this comparison** — it's a CNI, not a Gateway API controller (its "gateway" is the `antrea-gw0` dataplane interface); the real CNI-integrated gateways are **Cilium** / **Calico**. A CNI-integrated gateway must *be* the cluster's CNI, so it cannot join the shared cluster above — **Cilium** ships as a separate `make cilium-cluster` dedicated cluster (Cilium CNI + its Gateway API on a Node-IPAM LB IP); see [docs/gateway-api-ingress.md](docs/gateway-api-ingress.md#cilium-gateway-api-on-kind-dedicated-cluster).
 
@@ -166,7 +166,7 @@ make ingress-haproxy   # HAProxy (haproxytech) — ingressClassName: haproxy, it
 make ingress-nginx     # NGINX Inc. (F5 OSS, ≠ the retired community ingress-nginx) — ingressClassName: nginx
 ```
 
-These are **immune** to the Gateway API v1.5.1 `supportedFeatures` crash that dropped HAProxy from *Gateway API* mode — a classic Ingress controller never watches `GatewayClass`. (`IngressClass nginx` here ≠ `GatewayClass nginx` from `make gateway-nginx` — different API objects, no collision.)
+These are **immune** to the Gateway API `supportedFeatures` crash that dropped HAProxy from *Gateway API* mode — a classic Ingress controller never watches `GatewayClass`. (`IngressClass nginx` here ≠ `GatewayClass nginx` from `make gateway-nginx` — different API objects, no collision.)
 
 **Reaching each — same model as the gateways: the LB IP is the differentiator, the workloads are shared.** Each controller has its own IP; the demo apps (`helloweb`/`golang`/`foo`) keep the same names and `*.localdev.me` hostnames, so target each controller by its IP with a `Host:` header:
 
@@ -247,14 +247,14 @@ Remove any layer and the chain breaks in a specific way: **no CNI** → packets 
 
 ### CNI landscape (feature matrix)
 
-Active general-purpose CNIs, fact-checked against vendor docs + the CNCF project pages (June 2026). `✅` = supported, `⚠️` = partial/conditional (see notes), `❌` = no. This is a comparison axis, **not** a recommendation — kindnet (the KinD default) is intentionally minimal and right for this lab.
+Active general-purpose CNIs, fact-checked against vendor docs + the CNCF project pages (June 2026; the kindnet column and the CNCF row re-checked December 2026). `✅` = supported, `⚠️` = partial/conditional (see notes), `❌` = no. This is a comparison axis, **not** a recommendation — kindnet (the KinD default) is intentionally minimal and right for this lab.
 
 | Feature | Cilium | Calico¹ | Antrea | Kube-OVN | Kube-router | Flannel | kindnet |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Pod networking / IPAM | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| NetworkPolicy (L3/L4) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| NetworkPolicy (L3/L4) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅⁷ |
 | L7 / HTTP-aware policy | ✅ | ⚠️ ent | ⚠️ ² | ❌ | ❌ | ❌ | ❌ |
-| DNS interactions (FQDN policy / proxy / cache)⁶ | ✅ | ⚠️ ent | ⚠️ | ⚠️ | ❌ | ❌ | ⚠️ |
+| DNS interactions (FQDN policy / proxy / cache)⁶ | ✅ | ⚠️ ent | ⚠️ | ⚠️ | ❌ | ❌ | ❌ |
 | eBPF dataplane | ✅ | ✅ opt | ❌ OVS | ❌ OVS/OVN | ❌ | ❌ | ❌ |
 | kube-proxy replacement | ✅ | ✅ eBPF | ✅ | ✅ | ✅ IPVS | ❌ | ❌ |
 | Encryption (WireGuard / IPsec) | ✅ both | ⚠️ WG | ✅ both | ⚠️ IPsec | ❌ | ⚠️ WG³ | ❌ |
@@ -277,17 +277,19 @@ Active general-purpose CNIs, fact-checked against vendor docs + the CNCF project
 
 ⁵ Calico flow logs are OSS since v3.30 (Goldmane/Whisker).
 
-⁶ **DNS interactions — extent per CNI:** **Cilium** = built-in DNS proxy enforcing `toFQDNs` domain-based egress policy; **Antrea** = FQDN egress in Antrea-native policy (Alpha, Linux); **Kube-OVN** = domain-based egress via the DNSNameResolver/CoreDNS plugin + EgressFirewall; **Calico** = FQDN/domain policy is **Enterprise-only**; **kindnet** = DNS *caching* + NAT64/DNS64 (no DNS-based policy); **Flannel / Kube-router** = none. Note: *all* CNIs rely on **CoreDNS** for ordinary Service-name resolution — that's the cluster DNS addon, not a CNI feature, so it isn't a differentiator here.
+⁶ **DNS interactions — extent per CNI:** **Cilium** = built-in DNS proxy enforcing `toFQDNs` domain-based egress policy; **Antrea** = FQDN egress in Antrea-native policy (Alpha, Linux); **Kube-OVN** = domain-based egress via the DNSNameResolver/CoreDNS plugin + EgressFirewall; **Calico** = FQDN/domain policy is **Enterprise-only**; **kindnet (as shipped in KinD) / Flannel / Kube-router** = none. Note: *all* CNIs rely on **CoreDNS** for ordinary Service-name resolution — that's the cluster DNS addon, not a CNI feature, so it isn't a differentiator here.
+
+⁷ KinD's built-in kindnetd enforces NetworkPolicy since [kind v0.24.0](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0), via `kube-network-policies`.
 
 **Also:** **Weave Net** is archived/EOL (Weaveworks shut down, 2024) — avoid for new clusters. **Canal** = Flannel networking + Calico policy (no standalone project). **Multus** is a *meta*-CNI for attaching multiple networks, not a primary dataplane. Only **Cilium** and **Calico** appear on the [Gateway API implementations registry](https://gateway-api.sigs.k8s.io/implementations/) among CNIs; **Antrea is a CNI, not a Gateway API controller** (its `antrea-gw0` is an OVS dataplane interface, unrelated to `gateway.networking.k8s.io`).
 
 ### Classic Ingress controllers (feature matrix)
 
-The four classic Ingress controllers in this lab's orbit (Traefik = default; HAProxy, NGINX Inc., Kong = opt-in). Fact-checked against vendor docs (June 2026). All four support TLS termination, HTTP/2, WebSocket, and host+path routing — the rows below are the differentiators. `✅`/`⚠️`/`❌` as above; `Ent`/`Plus`/`Hub` = paid-tier-gated.
+The four classic Ingress controllers in this lab's orbit (Traefik = default; HAProxy, NGINX Inc., Kong = opt-in). Fact-checked against vendor docs (June 2026; versions and engines re-checked December 2026). All four support TLS termination, HTTP/2, WebSocket, and host+path routing — the rows below are the differentiators. `✅`/`⚠️`/`❌` as above; `Ent`/`Plus`/`Hub` = paid-tier-gated.
 
 | Feature | Traefik | HAProxy¹ | NGINX Inc.² | Kong (KIC) |
 |---|:---:|:---:|:---:|:---:|
-| Backing engine | Traefik | HAProxy 3.2 | NGINX (OSS) | Kong/OpenResty |
+| Backing engine | Traefik | HAProxy 3.4 | NGINX (OSS) | Kong/OpenResty |
 | ACME / auto-certs built-in | ✅ native | ⚠️ cert-mgr³ | ⚠️ cert-mgr³ | ✅ plugin |
 | gRPC | ✅ | ✅ | ✅ | ✅ |
 | TCP/UDP (L4) | ⚠️ CRD⁴ | ⚠️ ConfigMap⁴ | ⚠️ CRD⁴ | ✅ |
@@ -299,7 +301,7 @@ The four classic Ingress controllers in this lab's orbit (Traefik = default; HAP
 | Also implements Gateway API | ✅ | ⚠️ TCPRoute¹ | ❌ (→ NGF²) | ✅ |
 | Dashboard / UI | ✅ | ⚠️ stats only | ❌ | ❌ (Ent) |
 | Prometheus metrics | ✅ | ✅ | ✅ | ✅ |
-| Latest stable | v3.7.6 / chart 41.x | ctrl v3.2.x / chart 1.52.1 | v5.5.1 / chart 2.6.1 | KIC v3.5.10 / chart 0.24.0 |
+| Version pinned here | v3.8.3 / chart 43.x | ctrl v3.4.x / chart 1.58.3 | v5.8.2 / chart 2.9.2 | KIC v3.5.x / chart 0.25.0 |
 | CNCF | ❌ Traefik Labs | ❌ HAProxy Tech | ❌ F5/NGINX | ❌ Kong Inc. |
 
 ¹ "HAProxy" = the official **haproxytech/kubernetes-ingress**. ⚠️ Its Gateway API support is **`TCPRoute`-only** — and the conformance registry's "HAProxy Ingress" entry is the *separate community* `jcmoraisjr` project, **not** haproxytech.
@@ -316,23 +318,23 @@ The four classic Ingress controllers in this lab's orbit (Traefik = default; HAP
 
 ### Gateway API controllers (feature matrix)
 
-The seven Gateway API controllers wired in this repo. Conformance badges are from the [implementations registry](https://gateway-api.sigs.k8s.io/implementations/); the gateway-api Go-module floor is verified from each project's `go.mod` (all ≥ v1.2.0, so they coexist on the shared experimental v1.6.0 CRDs). All support HTTPRoute + TLS termination + cert-manager.
+The seven Gateway API controllers wired in this repo. The conformance row is the newest [report each project submitted](https://github.com/kubernetes-sigs/gateway-api/tree/main/conformance/reports) (✅ = every core profile passed, ⚠️ = partial; checked 2026-12-30), and the Go-module row is each project's `go.mod` at the pinned version (all ≥ v1.2.0, so they coexist on the shared experimental v1.7.1 CRDs). All support HTTPRoute + TLS termination + cert-manager.
 
 | Feature | Traefik | Istio | NGF | Contour | Envoy GW | kgateway | Kong |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Engine | Traefik | Envoy | NGINX | Envoy | Envoy | Envoy | Kong |
-| Conformance (registry) | ✅ v1.5.1 | ✅ v1.5.1 | ✅ v1.4.1 | ⚠️ v1.3.0 | ⚠️ v1.4.0 | ✅ v1.4.0 | ⚠️ v1.2.1¹ |
+| Conformance report | ✅ v1.7.0 | ✅ v1.7.0 | ✅ v1.7.0 | ⚠️ v1.3.0 | ✅ v1.6.1 | ✅ v1.7.0 | ⚠️ v1.2.1¹ |
 | GRPCRoute | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| TCP / TLSRoute (exp) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| UDPRoute (exp) | ❌ | ✅ | ✅ | ❌ | ✅ | ⚠️² | ✅ |
+| TCP / TLSRoute | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| UDPRoute | ❌ | ✅ | ✅ | ❌ | ✅ | ⚠️² | ✅ |
 | Data-plane model | in-process | per-Gateway | per-Gateway | per-Gateway | per-Gateway | per-Gateway | shared³ |
 | Mesh / GAMMA (east-west) | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Also serves classic Ingress | ✅ | ❌ | ❌ | ⚠️⁴ | ❌ | ❌ | ✅ |
 | Rate-limit / auth CRDs | ✅ | ✅ | ⚠️ ext | ⚠️ | ✅ | ✅ | ⚠️ OSS/Ent |
-| Vendored gateway-api (≥ v1.2 floor) | ✅ | ✅ | ✅ | ✅ v1.3 | ✅ v1.5.1 | ✅ v1.5.1 | ✅ v1.3 |
+| Vendored gateway-api (≥ v1.2 floor) | v1.7.0 | v1.7.0 | v1.7.0 | v1.3.0 | v1.6.1 | v1.7.0 | v1.3.0 |
 | CNCF | ❌ | **Graduated** | ❌ | **Incubating** | Envoy subproj⁵ | **Sandbox** | ❌ |
 
-¹ Kong's conformance is **split**: the registry lists KIC as *stale* v1.2.1, but the newer **Kong Operator** is *partial* v1.5.1; KIC's `go.mod` actually vendors gateway-api v1.3.0, so it clears the floor.
+¹ Kong's conformance is **split**: KIC, used here, last reported *partial* conformance for v1.2.1 (KIC 3.4), while the separate **Kong Operator** passes v1.7.0. KIC 3.5's `go.mod` vendors gateway-api v1.3.0, so it clears the floor.
 
 ² kgateway UDPRoute not confirmed in docs (flagged, not assumed).
 
@@ -340,9 +342,9 @@ The seven Gateway API controllers wired in this repo. Conformance badges are fro
 
 ⁴ Contour serves classic Ingress in its *primary* mode; the Gateway-provisioner mode used here is Gateway-API-focused.
 
-⁵ Envoy Gateway is a subproject of **Envoy** (CNCF **Graduated**); the registry lists it *partially* conformant.
+⁵ Envoy Gateway is a subproject of **Envoy** (CNCF **Graduated**).
 
-Versions: Istio 1.30.2 · NGF 2.6.6 · Contour v1.33.5 · Envoy GW v1.8.2 · kgateway v2.3.5 · Kong `kong/ingress` 0.24.0.
+Versions: Istio 1.32.2 · NGF 2.9.2 · Contour v1.34.0 · Envoy GW v1.10.1 · kgateway v2.5.3 · Kong `kong/ingress` 0.25.0.
 
 ## HTTPS with a locally-trusted CA
 
@@ -381,7 +383,7 @@ Smoke-assert the whole thing (trusted, no `-k`) with `TEST_TLS=yes make e2e-smok
 
 ## Headlamp install
 
-Pinned to Helm chart [`headlamp`](https://github.com/kubernetes-sigs/headlamp) **0.43.0**. Headlamp is the SIG-UI-endorsed successor to the [archived](https://github.com/kubernetes/dashboard) kubernetes/dashboard project — a single Pod fronted by a ClusterIP Service on port 80 (HTTP), with token-based login.
+Pinned to Helm chart [`headlamp`](https://github.com/kubernetes-sigs/headlamp) **0.47.0**. Headlamp is the SIG-UI-endorsed successor to the [archived](https://github.com/kubernetes/dashboard) kubernetes/dashboard project — a single Pod fronted by a ClusterIP Service on port 80 (HTTP), with token-based login.
 
 ```mermaid
 flowchart LR
@@ -782,7 +784,7 @@ This is an **alternative** to the default `make install-all` flow — the regist
 | Cluster | `make e2e` | Bring up the full stack and run smoke tests (chains `install-all` + `e2e-smoke`) |
 | Cluster | `make e2e-smoke` | Smoke-test an already-running cluster (no install) |
 | Cluster | `make clean` | Tear down cluster + remove generated scratch artifacts (certs, tokens) |
-| Add-ons | `make headlamp-install` | Headlamp UI (Helm chart 0.43.0) + admin ServiceAccount — successor to the archived kubernetes/dashboard |
+| Add-ons | `make headlamp-install` | Headlamp UI (Helm chart 0.47.0) + admin ServiceAccount — successor to the archived kubernetes/dashboard |
 | Add-ons | `make headlamp-forward` | Port-forward Headlamp to `http://localhost:8081` and open browser |
 | Add-ons | `make headlamp-token` | Print the admin-user token |
 | Add-ons | `make ingress-traefik` | Install Traefik ingress controller (replaces retired ingress-nginx) |

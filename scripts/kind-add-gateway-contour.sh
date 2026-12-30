@@ -12,11 +12,11 @@
 #
 # CRITICAL: Contour's all-in-one provisioner render BUNDLES its own copy of the
 # upstream Gateway API CRDs. Applying them would clobber the shared experimental-
-# channel v1.5.1 CRDs that every other controller relies on (and the v1.5 safe-
+# channel CRDs that every other controller relies on (and the safe-
 # upgrades admission policy could reject the change). So we strip the bundled
 # gateway.networking.k8s.io CRD documents and reuse the shared ones.
 #
-# Contour 1.33 conforms to Gateway API v1.3. On the cluster's v1.5.1 CRDs its
+# Contour supports Gateway API v1.3 only. On the cluster's newer CRDs its
 # GatewayClass reports SupportedVersion=False, but it still reconciles
 # "best-effort": the Gateway is Programmed, HTTPRoutes are Accepted, and it
 # routes correctly (verified end-to-end). Contour ALSO hard-requires
@@ -38,7 +38,7 @@ TIMEOUT="${1:-5m}"
 CONTOUR_VERSION=v1.34.0
 CONTOUR_MANIFEST="https://raw.githubusercontent.com/projectcontour/contour/${CONTOUR_VERSION}/examples/render/contour-gateway-provisioner.yaml"
 
-# Shared Gateway API CRDs first (idempotent, experimental channel v1.5.1).
+# Shared Gateway API CRDs first (idempotent, experimental channel).
 "$SCRIPT_DIR/kind-add-gateway-api-crds.sh"
 
 echo "=== Installing Contour Gateway provisioner ${CONTOUR_VERSION} (bundled Gateway API CRDs stripped) ==="
