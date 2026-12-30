@@ -28,8 +28,8 @@ TIMEOUT="${1:-5m}"
 ISTIO_VERSION=1.32.2
 ISTIO_CHARTS="https://blob.istio.io/istio-release/charts"
 
-# Gateway API CRDs first: Istio ignores kinds whose CRD is missing or older than
-# its minimum (IST0176). Keep this pin moving with the CRD version.
+# Gateway API CRDs first: Istio ignores kinds whose CRD is missing, or older
+# than its minimum (IST0176). Keep this pin moving with the CRD version.
 "$SCRIPT_DIR/kind-add-gateway-api-crds.sh"
 
 echo "=== Installing Istio ${ISTIO_VERSION} (base + istiod, minimal) ==="

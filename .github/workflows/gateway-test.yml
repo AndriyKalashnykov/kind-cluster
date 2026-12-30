@@ -135,22 +135,21 @@ jobs:
           TEST_TLS: "yes"
         run: make e2e-smoke
 
-      # Standing regression guard for the cloud-provider-kind --gateway-channel
-      # disabled hardening (scripts/kind-add-cloud-provider-kind.sh). At this
-      # point the cluster carries the experimental Gateway API v1.5.1 CRDs and
-      # their `safe-upgrades` ValidatingAdmissionPolicy (installed by the gateway
-      # controllers). Restarting CPK re-runs its startup path WITH the VAP
-      # present — the exact condition the MetalLB -> CPK migration hits. With
-      # `--gateway-channel disabled` CPK skips its embedded (v1.4.0) GW API CRD
-      # reconcile and comes back healthy; WITHOUT the flag it would try to
-      # install pre-v1.5.0 CRDs, the VAP would deny it, and CPK would crash-loop
-      # logging "Failed to start cloud controller". A clean run logs that string
-      # zero times, so any occurrence after the restart is the regression.
-      # (No standing job otherwise exercises CPK-startup-with-VAP-present — CPK
-      # starts greenfield before the VAP here, and e2e-metallb's migration has
-      # no VAP — so without this step a dropped flag would stay green in CI.)
+      # Standing guard for `--gateway-channel disabled`
+      # (scripts/kind-add-cloud-provider-kind.sh). The cluster now carries the
+      # experimental Gateway API CRDs and their `safe-upgrades` admission policy,
+      # so a restart re-runs CPK's startup in the condition the MetalLB -> CPK
+      # migration hits. CPK v0.10.0 crash-looped here without the flag, because
+      # the policy denied its embedded pre-v1.5 CRDs ("Failed to start cloud
+      # controller"). Newer CPK versions vendor CRDs above that floor and would
+      # NOT crash, so the flag itself is asserted too.
       - name: Regression guard — CPK survives a restart with the Gateway API safe-upgrades VAP present
         run: |
+          args=$(docker inspect -f '{{join .Config.Cmd " "}}' cloud-provider-kind)
+          if [[ "$args" != *"--gateway-channel disabled"* ]]; then
+            echo "::error::cloud-provider-kind was started without '--gateway-channel disabled' (args: ${args:-none})"
+            exit 1
+          fi
           docker restart cloud-provider-kind
           sleep 30   # allow several crash-loop cycles (~30s each) if it WOULD crash
           fails=$(docker logs cloud-provider-kind 2>&1 | grep -c 'Failed to start cloud controller' || true)

@@ -20,8 +20,9 @@
 # GatewayClass reports SupportedVersion=False, but it still reconciles
 # "best-effort": the Gateway is Programmed, HTTPRoutes are Accepted, and it
 # routes correctly (verified end-to-end). Contour ALSO hard-requires
-# `TLSRoute@v1alpha2` at startup (an unconditional informer) — served only by the
-# experimental channel — which is why kind-add-gateway-api-crds.sh installs it.
+# `TLSRoute@v1alpha2`, `TCPRoute@v1alpha2` and `BackendTLSPolicy@v1alpha3` at
+# startup (unconditional informers) — served only by the experimental channel —
+# which is why kind-add-gateway-api-crds.sh installs it.
 #
 # Requires `make install-all` first (cloud-provider-kind must be running so the
 # provisioned Envoy Service gets an external IP).
