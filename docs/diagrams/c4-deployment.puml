@@ -26,9 +26,9 @@ Deployment_Node(host, "Host or Multipass VM", "Linux / macOS / Windows + Docker"
     Deployment_Node(cp, "kind-control-plane", "kindest/node container") {
       Deployment_Node(kube, "kube-system + traefik + headlamp", "namespaces") {
         Container(api, "kube-apiserver, etcd, scheduler, controller-manager", "control-plane components")
-        Container(ingress, "traefik controller", "Helm release v3 (41.x); pinned to control-plane via nodeSelector ingress-ready=true")
-        Container(metrics, "metrics-server", "Helm chart 3.13.x")
-        Container(dash, "headlamp", "Helm release 0.43.x; ClusterIP :80")
+        Container(ingress, "traefik controller", "Helm release v3 (43.x); pinned to control-plane via nodeSelector ingress-ready=true")
+        Container(metrics, "metrics-server", "Helm chart 3.14.x")
+        Container(dash, "headlamp", "Helm release 0.47.x; ClusterIP :80")
       }
     }
     Deployment_Node(worker, "kind-worker", "kindest/node container") {
@@ -41,21 +41,21 @@ Deployment_Node(host, "Host or Multipass VM", "Linux / macOS / Windows + Docker"
     Container(cpk, "cloud-provider-kind", "Host docker container; watches Service: LoadBalancer; allocates IPs from kind subnet")
     Container(cpk_sidecars, "kindccm-<hash>", "Per-Service Envoy sidecar; routes LB IP -> backend pods")
 
-    Deployment_Node(gwapi, "Gateway API controllers (opt-in; not in install-all)", "experimental-channel CRDs v1.6.0, cluster-scoped") {
-      Container(gwistio, "Istio", "istiod 1.30.2 in istio-system; Gateway gatewayClassName=istio auto-provisions Envoy Deployment+Service 'istio-istio' (type=LoadBalancer) in default")
-      Container(gwngf, "NGINX Gateway Fabric", "control plane 2.6.6 in nginx-gateway; Gateway gatewayClassName=nginx auto-provisions nginx Deployment+Service 'ngf-nginx' (type=LoadBalancer) in default")
-      Container(gwcontour, "Project Contour", "provisioner v1.33.5 in projectcontour; Gateway gatewayClassName=contour provisions Envoy DaemonSet+Service 'envoy-contour' (type=LoadBalancer) in default")
-      Container(gwenvoy, "Envoy Gateway", "CNCF v1.8.2 in envoy-gateway-system; Gateway gatewayClassName=envoy auto-provisions an Envoy Deployment+Service (generated name) type=LoadBalancer in envoy-gateway-system")
-      Container(gwkgateway, "kgateway", "CNCF v2.3.5 (ex-Gloo) in kgateway-system; Gateway gatewayClassName=kgateway auto-provisions Envoy Deployment+Service 'kgw' (type=LoadBalancer) in default")
-      Container(gwkong, "Kong (KIC)", "umbrella chart 0.24.0 (DB-less) in kong; unmanaged GatewayClass=kong binds to the single kong proxy Service (type=LoadBalancer); also serves classic Ingress")
+    Deployment_Node(gwapi, "Gateway API controllers (opt-in; not in install-all)", "experimental-channel CRDs v1.7.1, cluster-scoped") {
+      Container(gwistio, "Istio", "istiod 1.32.2 in istio-system; Gateway gatewayClassName=istio auto-provisions Envoy Deployment+Service 'istio-istio' (type=LoadBalancer) in default")
+      Container(gwngf, "NGINX Gateway Fabric", "control plane 2.9.2 in nginx-gateway; Gateway gatewayClassName=nginx auto-provisions nginx Deployment+Service 'ngf-nginx' (type=LoadBalancer) in default")
+      Container(gwcontour, "Project Contour", "provisioner v1.34.0 in projectcontour; Gateway gatewayClassName=contour provisions Envoy DaemonSet+Service 'envoy-contour' (type=LoadBalancer) in default")
+      Container(gwenvoy, "Envoy Gateway", "CNCF v1.10.1 in envoy-gateway-system; Gateway gatewayClassName=envoy auto-provisions an Envoy Deployment+Service (generated name) type=LoadBalancer in envoy-gateway-system")
+      Container(gwkgateway, "kgateway", "CNCF v2.5.3 (ex-Gloo) in kgateway-system; Gateway gatewayClassName=kgateway auto-provisions Envoy Deployment+Service 'kgw' (type=LoadBalancer) in default")
+      Container(gwkong, "Kong (KIC)", "umbrella chart 0.25.0 (DB-less) in kong; unmanaged GatewayClass=kong binds to the single kong proxy Service (type=LoadBalancer); also serves classic Ingress")
     }
 
     Deployment_Node(ingalt, "Classic Ingress alternatives (opt-in; not in install-all)") {
-      Container(inghaproxy, "HAProxy", "haproxytech chart 1.52.1 in haproxy-controller; ingressClassName=haproxy; Service type=LoadBalancer")
-      Container(ingnginx, "NGINX Inc.", "F5 OSS chart 2.6.1 in nginx-ingress; ingressClassName=nginx; Service type=LoadBalancer")
+      Container(inghaproxy, "HAProxy", "haproxytech chart 1.58.3 in haproxy-controller; ingressClassName=haproxy; Service type=LoadBalancer")
+      Container(ingnginx, "NGINX Inc.", "F5 OSS chart 2.9.2 in nginx-ingress; ingressClassName=nginx; Service type=LoadBalancer")
     }
 
-    Container(certmgr, "cert-manager (opt-in)", "v1.20.3 in cert-manager ns; selfSigned -> local-ca CA ClusterIssuer signs *.localdev.me + per-LB-IP *.sslip.io leaf certs into Secrets for trusted HTTPS (make cert-manager / tls / tls-all)")
+    Container(certmgr, "cert-manager (opt-in)", "v1.22.0 in cert-manager ns; selfSigned -> local-ca CA ClusterIssuer signs *.localdev.me + per-LB-IP *.sslip.io leaf certs into Secrets for trusted HTTPS (make cert-manager / tls / tls-all)")
   }
 
   ' Cilium's Gateway API requires kube-proxy replacement + disableDefaultCNI
@@ -63,7 +63,7 @@ Deployment_Node(host, "Host or Multipass VM", "Linux / macOS / Windows + Docker"
   ' separate docker network — never an install-all add-on (make cilium-cluster).
   Deployment_Node(ciliumnet, "Docker network: cilium (separate KinD cluster; opt-in)", "make cilium-cluster") {
     Deployment_Node(ciliumnode, "cilium-control-plane / cilium-worker", "kindest/node containers; Cilium is the CNI (kube-proxy-free)") {
-      Container(ciliumcni, "Cilium 1.19.5", "CNI + kube-proxy replacement + Gateway API controller; GW API CRDs v1.4.1 (Cilium's own, NOT the shared v1.6.0)")
+      Container(ciliumcni, "Cilium 1.20.6", "CNI + kube-proxy replacement + Gateway API controller; GW API CRDs v1.6.1 (Cilium's own, NOT the shared v1.7.1)")
       Container(ciliumgw, "cilium-gateway-cilium-gw", "gatewayClassName=cilium; Service type=LoadBalancer via Node IPAM (loadBalancerClass io.cilium/node) -> node IP, host-routable, NO cloud-provider-kind")
       Container(ciliumapp, "helloweb", "hello-app demo; HTTPRoute Host: helloweb.localdev.me")
     }

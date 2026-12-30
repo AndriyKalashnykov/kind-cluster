@@ -13,7 +13,7 @@
 #
 # KIC v3.x vendors sigs.k8s.io/gateway-api v1.3.0 — past the v1.2.0 floor where
 # GatewayClass.status.supportedFeatures became an object-list — so it deserializes
-# the cluster's v1.5.1 form natively (immune to the HAProxy crash). The umbrella
+# the cluster's form natively (immune to the HAProxy crash). The umbrella
 # `kong/ingress` chart runs DB-less by default (no Postgres). See
 # docs/gateway-api-ingress.md.
 #
@@ -34,7 +34,7 @@ KONG_VERSION=0.25.0
 KONG_CHARTS="https://charts.konghq.com"
 
 # Shared Gateway API CRDs first (idempotent). KIC consumes whatever Gateway API
-# CRDs exist (it does not bundle them), so the shared experimental-channel v1.5.1
+# CRDs exist (it does not bundle them), so the shared experimental-channel
 # install satisfies it.
 "$SCRIPT_DIR/kind-add-gateway-api-crds.sh"
 

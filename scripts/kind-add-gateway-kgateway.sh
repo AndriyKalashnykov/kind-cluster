@@ -6,9 +6,8 @@
 # gatewayClassName: kgateway auto-provisions an Envoy data-plane Deployment+Service
 # named after the Gateway (here "kgw") in the Gateway's namespace.
 #
-# kgateway v2.3.x vendors sigs.k8s.io/gateway-api v1.5.1 — the EXACT version this
-# repo installs — so it deserializes the v1.5.1 GatewayClass.status.supportedFeatures
-# object-list natively (immune to the crash that dropped HAProxy Ingress). Its own
+# kgateway vendors a sigs.k8s.io/gateway-api newer than v1.2.0, so it
+# deserializes the GatewayClass.status.supportedFeatures object-list natively (immune to the crash that dropped HAProxy Ingress). Its own
 # CRD chart ships ONLY gateway.kgateway.dev CRDs (it never touches the shared
 # gateway.networking.k8s.io CRDs). See docs/gateway-api-ingress.md.
 #
@@ -33,9 +32,8 @@ KGATEWAY_VERSION=v2.5.3
 KGATEWAY_CRDS_CHART="oci://cr.kgateway.dev/kgateway-dev/charts/kgateway-crds"
 KGATEWAY_CHART="oci://cr.kgateway.dev/kgateway-dev/charts/kgateway"
 
-# Shared Gateway API CRDs first (idempotent). kgateway v2.3.3 vendors Gateway API
-# v1.5.1 exactly; the shared experimental-channel CRDs (a superset of standard)
-# satisfy it.
+# Shared Gateway API CRDs first (idempotent). The shared
+# experimental-channel CRDs (a superset of standard) satisfy kgateway.
 "$SCRIPT_DIR/kind-add-gateway-api-crds.sh"
 
 echo "=== Installing kgateway ${KGATEWAY_VERSION} (CRDs + control plane) ==="
