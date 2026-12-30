@@ -50,8 +50,8 @@ echo "=== Wiring TLS into the classic Traefik Ingress (demo-apps) ==="
 # listener automatically. Idempotent: only add the listener once.
 if "${KUBECTL[@]}" get gateway traefik-gateway -n default >/dev/null 2>&1; then
   echo "=== Wiring HTTPS onto Traefik's Gateway-API provider (*.gw.localdev.me, websecure/8443) ==="
-  if ! "${KUBECTL[@]}" get gateway traefik-gateway -n default \
-        -o jsonpath='{.spec.listeners[*].name}' | tr ' ' '\n' | grep -qx websecure; then
+  if ! grep -qx websecure < <("${KUBECTL[@]}" get gateway traefik-gateway -n default \
+        -o jsonpath='{.spec.listeners[*].name}' | tr ' ' '\n'); then
     "${KUBECTL[@]}" patch gateway traefik-gateway -n default --type=json -p \
       '[{"op":"add","path":"/spec/listeners/-","value":{"name":"websecure","hostname":"*.gw.localdev.me","protocol":"HTTPS","port":8443,"allowedRoutes":{"namespaces":{"from":"All"}},"tls":{"mode":"Terminate","certificateRefs":[{"kind":"Secret","name":"lab-localdev-tls"}]}}}]'
   fi

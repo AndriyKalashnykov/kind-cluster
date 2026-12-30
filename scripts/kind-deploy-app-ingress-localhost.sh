@@ -21,10 +21,10 @@ TIMEOUT=${1:-180s}
 
 echo "waiting for Traefik service to get External-IP"
 for _ in $(seq 1 "${POLL_ATTEMPTS:-90}"); do
-    "${KUBECTL[@]}" get service/traefik -n traefik --output=jsonpath='{.status.loadBalancer}' 2>/dev/null | grep -q "ingress" && break
+    grep -q "ingress" < <("${KUBECTL[@]}" get service/traefik -n traefik --output=jsonpath='{.status.loadBalancer}' 2>/dev/null) && break
     sleep "${POLL_INTERVAL:-2}"
 done
-"${KUBECTL[@]}" get service/traefik -n traefik --output=jsonpath='{.status.loadBalancer}' | grep -q "ingress" || { echo "ERROR: Traefik LoadBalancer did not get an External-IP after 180s"; "${KUBECTL[@]}" get svc -n traefik traefik; exit 1; }
+grep -q "ingress" < <("${KUBECTL[@]}" get service/traefik -n traefik --output=jsonpath='{.status.loadBalancer}') || { echo "ERROR: Traefik LoadBalancer did not get an External-IP after 180s"; "${KUBECTL[@]}" get svc -n traefik traefik; exit 1; }
 service_ip=$("${KUBECTL[@]}" get services traefik -n traefik -o jsonpath="{.status.loadBalancer.ingress[0].ip}")
 echo "Traefik External-IP: ${service_ip}"
 

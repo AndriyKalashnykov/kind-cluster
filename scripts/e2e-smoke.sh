@@ -57,7 +57,7 @@ check_curl() {
     fail "$desc — curl failed against $url"
     return
   fi
-  if echo "$body" | grep -qF "$expected"; then
+  if grep -qF "$expected" <<<"$body"; then
     pass "$desc — body contains '$expected'"
   else
     fail "$desc — body missing '$expected'. Got: $(echo "$body" | head -c 120)"
@@ -103,14 +103,14 @@ fi
 
 case "${LB:-cpk}" in
   cpk)
-    if docker ps --filter name=cloud-provider-kind --format '{{.Status}}' | grep -q '^Up'; then
+    if grep -q '^Up' < <(docker ps --filter name=cloud-provider-kind --format '{{.Status}}'); then
       pass "cloud-provider-kind container is Up"
     else
       fail "cloud-provider-kind container is not Up"
     fi
     ;;
   metallb)
-    if "${KUBECTL[@]}" -n metallb-system get ipaddresspool -o name 2>/dev/null | grep -q .; then
+    if grep -q . < <("${KUBECTL[@]}" -n metallb-system get ipaddresspool -o name 2>/dev/null); then
       pass "MetalLB IPAddressPool exists"
     else
       fail "MetalLB IPAddressPool missing — LoadBalancer services cannot be assigned IPs"
@@ -190,7 +190,7 @@ check_curl "demo.localdev.me over HTTPS (websecure/443)" "https://${INGRESS_IP}/
 # ingress-ready=true) binds it. This is a HOST-side curl (NOT docker exec) — it
 # proves the host port mapping the kind config promises actually serves.
 if body=$(curl -sf --max-time 10 -H "Host: demo.localdev.me" "http://localhost:${INGRESS_HTTP_PORT}/" 2>/dev/null) \
-    && echo "$body" | grep -qF "It works!"; then
+    && grep -qF "It works!" <<<"$body"; then
   pass "host :${INGRESS_HTTP_PORT} -> control-plane :80 -> Traefik (curl http://localhost:${INGRESS_HTTP_PORT}/ with demo Host)"
 else
   fail "host :${INGRESS_HTTP_PORT} mapping not serving — curl http://localhost:${INGRESS_HTTP_PORT}/ did not reach the httpd backend"
@@ -243,8 +243,8 @@ for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
   [ -n "$HL_PORT" ] && break
   sleep "${POLL_INTERVAL:-1}"
 done
-if [ -n "$HL_PORT" ] && curl -sf --retry 5 --retry-connrefused --retry-delay 1 --max-time 10 \
-    "http://localhost:${HL_PORT}/" | grep -qiF "headlamp"; then
+if [ -n "$HL_PORT" ] && grep -qiF "headlamp" < <(curl -sf --retry 5 --retry-connrefused --retry-delay 1 --max-time 10 \
+    "http://localhost:${HL_PORT}/"); then
   pass "Headlamp UI reachable via port-forward (body contains 'headlamp')"
 else
   fail "Headlamp UI not reachable via port-forward on localhost:${HL_PORT:-<none>}"
@@ -256,7 +256,7 @@ rm -f "$HL_PF_LOG"
 # headlamp-admin-token.txt) is bound to cluster-admin. Asserted via the
 # ClusterRoleBinding's roleRef rather than `kubectl auth can-i --token=<value>` so
 # the token never enters argv (security: never put secret values on the command line).
-if "${KUBECTL[@]}" get clusterrolebinding headlamp-admin-user -o jsonpath='{.roleRef.name}' 2>/dev/null | grep -qx cluster-admin; then
+if grep -qx cluster-admin < <("${KUBECTL[@]}" get clusterrolebinding headlamp-admin-user -o jsonpath='{.roleRef.name}' 2>/dev/null); then
   pass "Headlamp admin-user is bound to cluster-admin"
 else
   fail "Headlamp admin-user ClusterRoleBinding is not bound to cluster-admin"
@@ -270,7 +270,7 @@ fi
 # rationale as the TEST_MONITORING block below.
 if flag_enabled "${TEST_METRICS_SERVER:-}"; then
   # APIService should be Available and serve nodes.
-  if "${KUBECTL[@]}" get apiservice v1beta1.metrics.k8s.io -o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get apiservice v1beta1.metrics.k8s.io -o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null); then
     pass "metrics.k8s.io APIService is Available"
   else
     fail "metrics.k8s.io APIService is not Available"
@@ -461,7 +461,7 @@ if flag_enabled "${TEST_MONITORING:-}"; then
   if [ -n "$GRAFANA_IP" ]; then
     GRAFANA_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 "http://${GRAFANA_IP}/api/health" 2>/dev/null | grep -qF '"database"'; then
+      if grep -qF '"database"' < <(docker exec "$KIND_NODE" curl -sf --max-time 5 "http://${GRAFANA_IP}/api/health" 2>/dev/null); then
         GRAFANA_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -490,9 +490,9 @@ if flag_enabled "${TEST_MONITORING:-}"; then
     grafana_login_json='{"user":"'"${GRAFANA_ADMIN_USER}"'","password":"'"${grafana_pw}"'"}'
     GRAFANA_LOGIN_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec -i "$KIND_NODE" curl -s --max-time 5 -X POST \
+      if grep -qF '"message":"Logged in"' < <(docker exec -i "$KIND_NODE" curl -s --max-time 5 -X POST \
            -H 'Content-Type: application/json' --data @- "http://${GRAFANA_IP}/login" \
-           <<<"$grafana_login_json" 2>/dev/null | grep -qF '"message":"Logged in"'; then
+           <<<"$grafana_login_json" 2>/dev/null); then
         GRAFANA_LOGIN_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -558,7 +558,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
   # Traefik Gateway API provider: GatewayClass Accepted + HTTPRoutes reach the
   # SAME demo backends on *.gw.localdev.me via the Traefik LB IP — same pod as
   # classic Ingress, proving the two providers coexist.
-  if "${KUBECTL[@]}" get gatewayclass traefik -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get gatewayclass traefik -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null); then
     pass "Traefik GatewayClass is Accepted"
   else
     fail "Traefik GatewayClass not Accepted — run 'make gateway-traefik' first"
@@ -568,7 +568,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
 
   # Istio Gateway controller: coexists with Traefik (distinct controllerName),
   # gets its OWN LoadBalancer IP from cloud-provider-kind, fronts the SAME apps.
-  if "${KUBECTL[@]}" get gatewayclass istio -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get gatewayclass istio -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null); then
     pass "Istio GatewayClass is Accepted"
   else
     fail "Istio GatewayClass not Accepted — run 'make gateway-istio' first"
@@ -584,7 +584,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
     # K1.5 route-readiness: assigned IP != routable; poll until it serves.
     ISTIO_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${ISTIO_GW_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+      if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${ISTIO_GW_IP}/" 2>/dev/null); then
         ISTIO_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -602,7 +602,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
   # NGINX Gateway Fabric: coexists with Traefik+Istio (distinct controllerName),
   # provisions a per-Gateway nginx data plane ("ngf-nginx") that gets its OWN
   # LoadBalancer IP from cloud-provider-kind, fronting the SAME apps.
-  if "${KUBECTL[@]}" get gatewayclass nginx -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get gatewayclass nginx -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null); then
     pass "NGINX Gateway Fabric GatewayClass is Accepted"
   else
     fail "NGINX GatewayClass not Accepted — run 'make gateway-nginx' first"
@@ -618,7 +618,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
     # K1.5 route-readiness: assigned IP != routable; poll until it serves.
     NGF_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${NGF_GW_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+      if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${NGF_GW_IP}/" 2>/dev/null); then
         NGF_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -635,7 +635,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
 
   # Project Contour (Gateway provisioner): distinct controllerName, provisions a
   # per-Gateway Envoy ("envoy-contour") that gets its OWN LB IP, same backends.
-  if "${KUBECTL[@]}" get gatewayclass contour -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get gatewayclass contour -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null); then
     pass "Contour GatewayClass is Accepted"
   else
     fail "Contour GatewayClass not Accepted — run 'make gateway-contour' first"
@@ -651,7 +651,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
     # K1.5 route-readiness: assigned IP != routable; poll until it serves.
     CONTOUR_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${CONTOUR_GW_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+      if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${CONTOUR_GW_IP}/" 2>/dev/null); then
         CONTOUR_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -669,7 +669,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
   # Envoy Gateway (CNCF): distinct controllerName, provisions a per-Gateway Envoy
   # in envoy-gateway-system with a GENERATED name (discovered by the owning-gateway
   # labels, not a fixed name) that gets its OWN LB IP, same backends.
-  if "${KUBECTL[@]}" get gatewayclass envoy -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get gatewayclass envoy -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null); then
     pass "Envoy Gateway GatewayClass is Accepted"
   else
     fail "Envoy Gateway GatewayClass not Accepted — run 'make gateway-envoy' first"
@@ -694,7 +694,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
     pass "Envoy Gateway Service ($EG_SVC) has its own LoadBalancer IP ($EG_GW_IP)"
     EG_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${EG_GW_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+      if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${EG_GW_IP}/" 2>/dev/null); then
         EG_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -711,7 +711,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
 
   # kgateway (CNCF, formerly Gloo OSS): distinct controllerName, provisions a
   # per-Gateway Envoy ("kgw") that gets its OWN LB IP, same backends.
-  if "${KUBECTL[@]}" get gatewayclass kgateway -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get gatewayclass kgateway -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null); then
     pass "kgateway GatewayClass is Accepted"
   else
     fail "kgateway GatewayClass not Accepted — run 'make gateway-kgateway' first"
@@ -726,7 +726,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
     pass "kgateway gateway Service has its own LoadBalancer IP ($KGW_IP)"
     KGW_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${KGW_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+      if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${KGW_IP}/" 2>/dev/null); then
         KGW_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -744,7 +744,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
   # Kong (KIC, unmanaged Gateway): distinct controllerName; the data plane is the
   # chart's single kong proxy LoadBalancer Service (discovered by type, since its
   # name varies across chart versions), not a per-Gateway one. Same backends.
-  if "${KUBECTL[@]}" get gatewayclass kong -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get gatewayclass kong -o jsonpath='{.status.conditions[?(@.type=="Accepted")].status}' 2>/dev/null); then
     pass "Kong GatewayClass is Accepted"
   else
     fail "Kong GatewayClass not Accepted — run 'make gateway-kong' first"
@@ -768,7 +768,7 @@ if flag_enabled "${TEST_GATEWAY_API:-}"; then
     pass "Kong proxy Service ($KONG_SVC) has its own LoadBalancer IP ($KONG_IP)"
     KONG_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${KONG_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+      if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${KONG_IP}/" 2>/dev/null); then
         KONG_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -807,7 +807,7 @@ spec:
 EOF
     KONG_ING_OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-      if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: ${KONG_INGRESS_HOST}" "http://${KONG_IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+      if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: ${KONG_INGRESS_HOST}" "http://${KONG_IP}/" 2>/dev/null); then
         KONG_ING_OK=yes; break
       fi
       sleep "${POLL_INTERVAL:-2}"
@@ -858,7 +858,7 @@ if flag_enabled "${TEST_INGRESS_ALT:-}"; then
       pass "$NAME controller Service ($SVC) has its own LoadBalancer IP ($IP)"
       OK=""
       for _ in $(seq 1 "${POLL_ATTEMPTS:-30}"); do
-        if docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${IP}/" 2>/dev/null | grep -qF "Hello, world!"; then
+        if grep -qF "Hello, world!" < <(docker exec "$KIND_NODE" curl -sf --max-time 5 -H "Host: helloweb.localdev.me" "http://${IP}/" 2>/dev/null); then
           OK=yes; break
         fi
         sleep "${POLL_INTERVAL:-2}"
@@ -889,7 +889,7 @@ if flag_enabled "${TEST_TLS:-}"; then
   if [ ! -s "$CA" ]; then
     "${KUBECTL[@]}" get secret lab-root-ca -n cert-manager -o jsonpath='{.data.tls\.crt}' 2>/dev/null | base64 -d > "$CA" || true
   fi
-  if "${KUBECTL[@]}" get clusterissuer local-ca -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null | grep -q '^True$'; then
+  if grep -q '^True$' < <("${KUBECTL[@]}" get clusterissuer local-ca -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null); then
     pass "local-ca ClusterIssuer is Ready"
   else
     fail "local-ca ClusterIssuer not Ready — run 'make cert-manager'"
@@ -897,8 +897,8 @@ if flag_enabled "${TEST_TLS:-}"; then
   if [ -s "$CA" ]; then pass "CA cert present ($(wc -c <"$CA" | tr -d ' ') bytes)"; else fail "CA cert ($CA) missing"; fi
 
   # Static Traefik path: *.localdev.me over the host HTTPS port, trusted (no -k).
-  if curl -sf --cacert "$CA" --resolve "helloweb.localdev.me:${INGRESS_HTTPS_PORT}:127.0.0.1" \
-       "https://helloweb.localdev.me:${INGRESS_HTTPS_PORT}/" 2>/dev/null | grep -qF "Hello, world!"; then
+  if grep -qF "Hello, world!" < <(curl -sf --cacert "$CA" --resolve "helloweb.localdev.me:${INGRESS_HTTPS_PORT}:127.0.0.1" \
+       "https://helloweb.localdev.me:${INGRESS_HTTPS_PORT}/" 2>/dev/null); then
     pass "STATIC: https://helloweb.localdev.me:${INGRESS_HTTPS_PORT}/ trusted (no -k) -> Hello, world!"
   else
     fail "STATIC: trusted HTTPS on helloweb.localdev.me failed (run 'make tls')"
@@ -912,9 +912,9 @@ if flag_enabled "${TEST_TLS:-}"; then
   # one assertion verifies trusted HTTPS terminates correctly via whichever LB
   # provider handed out the IP. (e2e-metallb relies on this to exercise TLS
   # through a MetalLB-assigned IP; gateway-test/ingress-test get it for cpk.)
-  if [ -n "${INGRESS_IP:-}" ] && curl -sf --cacert "$CA" \
+  if [ -n "${INGRESS_IP:-}" ] && grep -qF "Hello, world!" < <(curl -sf --cacert "$CA" \
        --resolve helloweb.localdev.me:443:"$INGRESS_IP" \
-       https://helloweb.localdev.me/ 2>/dev/null | grep -qF "Hello, world!"; then
+       https://helloweb.localdev.me/ 2>/dev/null); then
     pass "LB-IP: https://helloweb.localdev.me/ via Traefik LB IP ${INGRESS_IP} trusted (no -k) -> Hello, world!"
   else
     fail "LB-IP: trusted HTTPS via Traefik LB IP (${INGRESS_IP:-unset}) failed"
@@ -925,8 +925,8 @@ if flag_enabled "${TEST_TLS:-}"; then
   # classic path above and coexists on the websecure entrypoint (port 8443) via
   # per-SNI cert resolution. Proves both Traefik TLS paths work simultaneously.
   if "${KUBECTL[@]}" get gateway traefik-gateway -n default >/dev/null 2>&1; then
-    if curl -sf --cacert "$CA" --resolve "helloweb.gw.localdev.me:${INGRESS_HTTPS_PORT}:127.0.0.1" \
-         "https://helloweb.gw.localdev.me:${INGRESS_HTTPS_PORT}/" 2>/dev/null | grep -qF "Hello, world!"; then
+    if grep -qF "Hello, world!" < <(curl -sf --cacert "$CA" --resolve "helloweb.gw.localdev.me:${INGRESS_HTTPS_PORT}:127.0.0.1" \
+         "https://helloweb.gw.localdev.me:${INGRESS_HTTPS_PORT}/" 2>/dev/null); then
       pass "GW: https://helloweb.gw.localdev.me:${INGRESS_HTTPS_PORT}/ trusted (no -k) -> Hello, world! (Traefik Gateway, websecure/8443)"
     else
       fail "GW: trusted HTTPS on helloweb.gw.localdev.me failed (run 'make tls' after 'make gateway-traefik')"
@@ -944,7 +944,7 @@ if flag_enabled "${TEST_TLS:-}"; then
     HOST=$(sslip_host helloweb "$GIP")
     OK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-20}"); do
-      curl -sf --cacert "$CA" "https://${HOST}/" 2>/dev/null | grep -qF "Hello, world!" && { OK=yes; break; }
+      grep -qF "Hello, world!" < <(curl -sf --cacert "$CA" "https://${HOST}/" 2>/dev/null) && { OK=yes; break; }
       sleep "${POLL_INTERVAL:-2}"
     done
     if [ -n "$OK" ]; then
@@ -959,12 +959,12 @@ if flag_enabled "${TEST_TLS:-}"; then
   for spec in "haproxy|haproxy-controller" "nginx|nginx-ingress"; do
     CLASS="${spec%%|*}"; INS="${spec#*|}"
     "${KUBECTL[@]}" get ingressclass "$CLASS" >/dev/null 2>&1 || continue
-    IIP=$("${KUBECTL[@]}" -n "$INS" get svc -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.status.loadBalancer.ingress[0].ip}{"\n"}{end}' 2>/dev/null | grep -m1 . || echo "")
+    IIP=$(grep -m1 . < <("${KUBECTL[@]}" -n "$INS" get svc -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.status.loadBalancer.ingress[0].ip}{"\n"}{end}' 2>/dev/null) || echo "")
     [ -n "$IIP" ] || { fail "TLS ingress/$CLASS: no LB IP"; continue; }
     IHOST=$(sslip_host helloweb "$IIP")
     IOK=""
     for _ in $(seq 1 "${POLL_ATTEMPTS:-20}"); do
-      curl -sf --cacert "$CA" "https://${IHOST}/" 2>/dev/null | grep -qF "Hello, world!" && { IOK=yes; break; }
+      grep -qF "Hello, world!" < <(curl -sf --cacert "$CA" "https://${IHOST}/" 2>/dev/null) && { IOK=yes; break; }
       sleep "${POLL_INTERVAL:-2}"
     done
     if [ -n "$IOK" ]; then

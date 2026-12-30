@@ -119,7 +119,7 @@ jobs:
             [ -n "$(kubectl get ingress/demo-apps -o jsonpath='{.status.loadBalancer.ingress[0]}' 2>/dev/null)" ] && break
             sleep 1
           done
-          kubectl get ingress/demo-apps -o jsonpath='{.status.loadBalancer.ingress[0]}' | grep -q . \
+          grep -q . < <(kubectl get ingress/demo-apps -o jsonpath='{.status.loadBalancer.ingress[0]}') \
             || { echo "ERROR: demo-apps ingress did not propagate after 60s"; kubectl get ingress/demo-apps -o yaml; exit 1; }
 
       - name: Wait for ingress route readiness
@@ -132,8 +132,8 @@ jobs:
         run: |
           INGRESS_IP=$(kubectl get svc -n traefik traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
           probe() {
-            docker exec kind-control-plane curl -sf --max-time 3 \
-              -H "Host: $1" "http://${INGRESS_IP}/" 2>/dev/null | grep -q "$2"
+            grep -q "$2" < <(docker exec kind-control-plane curl -sf --max-time 3 \
+              -H "Host: $1" "http://${INGRESS_IP}/" 2>/dev/null)
           }
           for i in $(seq 1 60); do
             if probe demo.localdev.me 'It works!' && probe helloweb.localdev.me 'Hello, world!'; then
