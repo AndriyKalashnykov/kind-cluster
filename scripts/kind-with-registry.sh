@@ -43,7 +43,7 @@ if [ "$(docker inspect -f '{{.State.Running}}' "${reg_name}" 2>/dev/null || true
   # our own registry (which we only reach here when it is NOT already running),
   # so `docker run -p` doesn't error cryptically. check_ports (lib.sh) prints the
   # holder; `set -e` aborts on its non-zero return.
-  if ! check_ports "$reg_port"; then
+  if ! CHECK_PORTS_BIND=127.0.0.1 check_ports "$reg_port"; then
     echo "Aborting: registry host port ${reg_port} is already in use (see above)."
     echo "Free it, or override with REGISTRY_PORT."
     exit 1

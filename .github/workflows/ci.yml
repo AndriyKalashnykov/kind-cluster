@@ -15,6 +15,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Some GitHub-hosted runners run their own egress proxy on 127.0.0.2:443
+  # (egress-outbound-proxy.service), which makes kind's 0.0.0.0:443 publish
+  # fail. Publish the host-side HTTPS port elsewhere; in-cluster and LB-IP
+  # HTTPS stay on 443.
+  INGRESS_HTTPS_PORT: "8443"
+
 jobs:
   changes:
     runs-on: ubuntu-26.04

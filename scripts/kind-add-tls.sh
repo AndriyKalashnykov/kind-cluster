@@ -59,6 +59,6 @@ fi
 
 echo ""
 echo "Trusted HTTPS on the Traefik front door(s). After 'make cert-manager' exported ${CA_CERT_FILE}:"
-echo "  curl --cacert ${CA_CERT_FILE} --resolve helloweb.localdev.me:443:127.0.0.1    https://helloweb.localdev.me/"
-echo "  curl --cacert ${CA_CERT_FILE} --resolve helloweb.gw.localdev.me:443:127.0.0.1 https://helloweb.gw.localdev.me/   # if gateway-traefik installed"
+echo "  curl --cacert ${CA_CERT_FILE} --resolve helloweb.localdev.me:${INGRESS_HTTPS_PORT:-443}:127.0.0.1    https://helloweb.localdev.me:${INGRESS_HTTPS_PORT:-443}/"
+echo "  curl --cacert ${CA_CERT_FILE} --resolve helloweb.gw.localdev.me:${INGRESS_HTTPS_PORT:-443}:127.0.0.1 https://helloweb.gw.localdev.me:${INGRESS_HTTPS_PORT:-443}/   # if gateway-traefik installed"
 echo "For the OTHER opt-in Gateway API controllers, run 'make tls-all' (per-LB-IP *.sslip.io HTTPS)."

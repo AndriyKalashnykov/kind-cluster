@@ -88,17 +88,41 @@ sslip_host() {
     printf '%s.%s.sslip.io' "${1:-}" "$(dash_ip "${2:-}")"
 }
 
-# check_host_port <port>
-#   Return 0 when TCP <port> is FREE on 127.0.0.1, non-zero when something is
-#   already listening on it. A SUCCESSFUL /dev/tcp connect means the port is
-#   TAKEN (return 1); a failed connect or timeout means it is FREE (return 0).
-#   Pure probe — reads nothing, writes nothing; the fd lives only in the
+# check_host_port <port> [bind-address]
+#   Return 0 when TCP <port> can be bound on [bind-address] (default 0.0.0.0,
+#   what kind publishes the ingress ports on), non-zero when a listener would
+#   conflict. A 0.0.0.0 bind conflicts with a listener on ANY IPv4 address, so
+#   probing 127.0.0.1 alone is not enough: some GitHub-hosted
+#   runners have their egress proxy on 127.0.0.2:443. A specific address conflicts only with itself and wildcards.
+#   IPv6-only listeners never conflict with these IPv4 binds.
+#   Without `ss` (macOS) only the 127.0.0.1 connect probe runs.
+#   Pure probe — binds nothing, writes nothing; the fd lives only in the
 #   `timeout bash -c` child, so it is closed when that child exits.
 check_host_port() {
-    if timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/${1:-0}" 2>/dev/null; then
+    local port="${1:-0}" bind="${2:-0.0.0.0}" addr
+    if timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}" 2>/dev/null; then
         return 1
     fi
+    while read -r _ _ _ addr _; do
+        addr="${addr%:*}"
+        case "$addr" in
+            ''|'['*) continue ;;
+            '*'|0.0.0.0) return 1 ;;
+        esac
+        if [ "$bind" = 0.0.0.0 ] || [ "${addr%%\%*}" = "$bind" ]; then
+            return 1
+        fi
+    done < <(ss -Hltn "sport = :${port}" 2>/dev/null)
     return 0
+}
+
+# port_listeners <port>
+#   Print the listening sockets on <port>, with process names when passwordless
+#   sudo is available (another user's process is otherwise unnamed). Never
+#   prompts and never fails.
+port_listeners() {
+    sudo -n ss -Hltnp "sport = :${1:-0}" 2>/dev/null \
+        || ss -Hltnp "sport = :${1:-0}" 2>/dev/null || true
 }
 
 # check_ports <port>...
@@ -106,19 +130,21 @@ check_host_port() {
 #   already in use, print an actionable line naming the likely holder (the docker
 #   container publishing it, or a generic hint to free it / override the matching
 #   *_PORT var). Return non-zero if ANY port is taken, 0 when all are free.
+#   CHECK_PORTS_BIND is the address the caller will bind (default 0.0.0.0).
 #   Side effects are limited to the messages it prints (no binds, no mutations),
 #   so it stays safe to source into the bats suite.
 check_ports() {
     local p holder conflict=0
     for p in "$@"; do
-        if check_host_port "$p"; then
+        if check_host_port "$p" "${CHECK_PORTS_BIND:-0.0.0.0}"; then
             continue
         fi
         holder=$(docker ps --filter "publish=$p" --format '{{.Names}}' 2>/dev/null | paste -sd, -)
         if [ -n "$holder" ]; then
             echo "ERROR: host port $p is already in use by container(s): $holder"
         else
-            echo "ERROR: something is bound to 127.0.0.1:$p; free it or override the matching *_PORT var (INGRESS_HTTP_PORT / INGRESS_HTTPS_PORT / HEADLAMP_LOCAL_PORT / REGISTRY_PORT)."
+            echo "ERROR: something is already listening on port $p; free it or override the matching *_PORT var (INGRESS_HTTP_PORT / INGRESS_HTTPS_PORT / HEADLAMP_LOCAL_PORT / REGISTRY_PORT)."
+            port_listeners "$p"
         fi
         conflict=1
     done
